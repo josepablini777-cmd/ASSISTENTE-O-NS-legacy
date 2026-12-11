@@ -28,6 +28,8 @@
 | Enfosi | ⏳ Sin revisar | |
 | Gran | ⏳ Sin revisar | |
 | Nanachi | ⏳ Sin revisar | |
+| Capri | ⏳ Sin revisar | Nueva (Cyberpunk: Edgerunners 2, grupo Anime); sprites del programa fan Capri Desktop; sincronía y toma de control, otras mentes, se duerme; opiniones cruzadas y 5 charlas |
+| Todd Howard | ⏳ Sin revisar | Nueva (versión parodia de «It Just Works», The Chalkeaters; grupo YouTube). Marioneta de papel con piezas del vídeo y boca que se abre; sello IT JUST WORKS, bugs y relanzamientos de Skyrim. Intro provisional. Sin opiniones ni charlas todavía |
 | Evil Scary | ⏳ Sin revisar | |
 | Soft Fuzzy Man | ⏳ Sin revisar | |
 | Roaring Knight | ⏳ Sin revisar | |

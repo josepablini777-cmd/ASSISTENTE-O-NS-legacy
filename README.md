@@ -1,4 +1,4 @@
-<h1 align="center">c00lgui v7.3</h1>
+<h1 align="center">c00lgui v7.4</h1>
 <p align="center"><b>panel lanzador con skins de asistentes</b></p>
 
 <p align="center">
@@ -8,6 +8,13 @@
 <p align="center">
 Panel para Windows que abre YouTube, las apps de Office y otros programas con un clic.<br>
 Cada skin es un personaje con su escena, su música, su intro y sus manías.
+</p>
+
+<h3 align="center">✦ lo nuevo de la v7.4 ✦</h3>
+
+<p align="center">
+  <img src="imagenes/todd_howard.jpg" width="660" alt="Todd Howard presentando"><br>
+  <b>TODD HOWARD</b> · It Just Works (The Chalkeaters) · y además <b>CAPRI</b> y <b>Kasane Teto</b> renovada
 </p>
 
 <h3 align="center">✦ lo nuevo de la v7.3 ✦</h3>
@@ -34,6 +41,27 @@ Cada skin es un personaje con su escena, su música, su intro y sus manías.
     <td align="center" colspan="2"><b>TETRA</b> · en llamada contigo en Pandacord (YonKaGor)</td>
   </tr>
 </table>
+
+---
+
+## Notas del parche – v7.4
+
+**Skin nueva: Todd Howard** (*It Just Works*, de **The Chalkeaters**, en el grupo **YouTube**)
+- Todd como la **marioneta de papel** del videoclip: cabeza, esmoquin y manos recortados del vídeo. Se mece, da botecitos y **abre la boca al hablar**.
+- **Cada app:** sello **IT JUST WORKS** con su frase de la canción. A veces sale un **BUG** en el escenario («textura sin cargar»...).
+- **Cada 5 apps** relanza Skyrim en una edición nueva (Skyrim para nevera, para calculadora...). Abajo, el contador de bugs y de Skyrims lanzados.
+- **Clic en Todd:** te presenta algo con la mano y suelta una de sus promesas.
+- **Intro (provisional):** el principio del videoclip, el E3 hasta que sale Todd.
+
+**Skin nueva: Capri** (*Cyberpunk: Edgerunners 2*, en el grupo **Anime**)
+- El biochip de Arasaka viviendo en tu PC: **tú eres su host** (sale tu usuario de Windows).
+- Cada app sube la **SINCRONÍA**; al 100 %, **TOMA DE CONTROL**. Clic = sonríe y saca su holograma; a veces se le escapan **otras mentes**. Si la dejas sola se sienta y acaba durmiéndose.
+- **Intro:** el biochip se enciende, se fusionan las 37 psiques, despierta con glitch y toma la pantalla.
+- Sus sprites son del programa fan **Capri Desktop** (ver *Agradecimientos*). 30 skins opinan de ella y hay 5 charlas nuevas.
+
+**Kasane Teto renovada: BIRDBRAIN**
+- Ahora suena **BIRDBRAIN** de fondo y **la escena es el videoclip**: Teto baila por la ciudad, busca cada pájaro nuevo mirando al cielo, pone su cara de susto con el cartel BIRDBRAIN y se ríe cuando le haces clic.
+- **Intro nueva:** el vídeo entero en un marco blanco sobre rayas rosas, una bandada que salta al estribillo y su nombre al final.
 
 ---
 
@@ -370,6 +398,8 @@ Al abrirlo sale el logo de **JOSEPABLINI CORPORATION** ("Fear the Spaggety Code,
 | **Enfosi** | El juego de Roblox de Tumore: la estatua de oro en Blibble's Field y los Glaggles que caminan hacia ella | Conoce a tus Glaggles: uno se revela como Enphosian, aparece el Ojo de Enphoso y empieza la oleada 1 |
 | **Gran** | El virólogo de Antihuman Inc. (ivycomb, *ANTIHUMAN*) en la cámara de su laboratorio de Central Tower, sobre su remolino de pintura | La de su personaje en el vídeo: rayas grises, el remolino rosa y cian, su cara y el busto con la jeringuilla, con su canción |
 | **Nanachi** | El Hueco de *Made in Abyss* en su escondite de la 4ª capa, con Mitty a su lado, la olla del estofado y sus caras del anime en un dibujo de la pared | Descenso por las capas del Abismo hasta la entrada de su escondite, entre los hilos del campo de fuerza |
+| **Capri** | Project Capricorn, el biochip de Arasaka de *Cyberpunk: Edgerunners 2*, viviendo en tu PC: tú eres su host. Sincronía que sube con cada app hasta la TOMA DE CONTROL, otras mentes que se le escapan y se duerme si la dejas sola | El biochip se enciende, se fusionan las 37 psiques, despierta con glitch, toma la pantalla y sale su holograma |
+| **Todd Howard** | La marioneta de papel de *It Just Works* (The Chalkeaters) presentando tu escritorio como si fuera el E3: cada app «simplemente funciona», salen bugs en el escenario y relanza Skyrim cada dos por tres | Provisional: el principio del videoclip, del E3 hasta que sale Todd |
 | **Evil Scary** | La amenaza de la ronda especial de *Die of Death*: una bola negra con manos que bota hacia ti en la baseplate de noche con niebla roja | La pantalla de SPECIAL ROUND!, "IT IS EVIL AND SCARY" y la bola botando hacia la cámara hasta el susto |
 | **Soft Fuzzy Man** | El lobo-fantasma rosa de la canción de Lemon Demon (animación de Aimkid), bailando en la colina de noche con Orange Cat dando vueltas a su lado | El principio de la animación hasta que la espiral rosa llena la pantalla; el panel sale de la niebla |
 | **Roaring Knight** | El antagonista de *Deltarune* en pixel art, sobre el fondo de combate morado; botón **FIGHT** con un minijuego de esquivar sus ataques | "\* The Roaring Knight appeared.", levanta la espada y ruge |
@@ -389,6 +419,10 @@ Al abrirlo sale el logo de **JOSEPABLINI CORPORATION** ("Fear the Spaggety Code,
 Cada skin opina de las demás (menos **Ellie** y **Silix y Pendeja**: a propósito, ni tienen charlas ni nadie opina de ellas). Pasa el ratón por los botones del menú **Skins** para oír lo que piensa el asistente de cada una. De vez en cuando, además, **discuten entre ellos**: el otro personaje aparece en su propia ventanita pegada al panel, con su estilo y su bocadillo. Lo que dicen tiene efectos: los disparos suenan y hacen temblar las ventanas, las Smokebomb las vuelven transparentes y los mordiscos suenan. **Haz clic derecho sobre el personaje** para empezar una discusión cuando quieras.
 
 **Tamaño:** el panel se adapta solo al escalado de tu pantalla. Para hacerlo más grande o más pequeño, usa el botón **Ajustes**.
+
+## Agradecimientos
+
+- **Capri**: sus sprites y animaciones son del programa fan **Capri Desktop** (no oficial), de [hawktuahs/capri-cyberpunk](https://github.com/hawktuahs/capri-cyberpunk), basado en [lachydotmcg/capri-desktop](https://github.com/lachydotmcg/capri-desktop). ¡Gracias! Capri y *Cyberpunk: Edgerunners* pertenecen a sus dueños.
 
 ## Cómo descargarlo
 

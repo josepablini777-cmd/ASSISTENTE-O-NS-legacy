@@ -269,6 +269,39 @@ PowerShell no basta para recortar fondos o editar imágenes. Lo que ha funcionad
 - Al acabar, `iDespues` suelta la foto y dice el saludo (`$script:iFinal`). `intro.gif` ya no se usa en el panel (solo como origen de `mano`).
 - El sprite (`gran.gif`) no se ha cambiado: recortarlo con rembg se comía el brazo verde y dejaba manchas.
 
+## Kasane Teto (BIRDBRAIN, Jamie Paige ft. OK Glass) · revamp con el videoclip
+
+- Estilo `teto`, Ancho 760. **Música de fondo: BIRDBRAIN** (`skins\teto\cancion.mp3`; `Teto-Musica-On/Off`, `Teto-Volumen`, en `Teto-Tick`; se calla al cambiar de skin con `Teto-Liberar`). 161,5 BPM.
+- **La escena es el videoclip**, como Triple Baka (`Teto-Pintar` lo dibuja en 404,64,352,220 con marco blanco; el actor 'T' es `clic.png`, invisible, solo para los clics; `teto.png` queda solo para las charlas). Carpetas de JPG 352×220 a 10 fps (`$TetoEscenas`, `$TetoTrozos`, `Teto-Escena`, `Teto-Escena-Trozo`, `Teto-Clave`):
+  - `baila`: Teto bailando por la ciudad (10 planos seguidos, en bucle) = reposo;
+  - `mira`: cada pájaro nuevo, Teto lo busca mirando al cielo (5 trozos de 15 fotos);
+  - `titulo`: al 5.º pájaro, su cara de susto con el cartel BIRDBRAIN (como al principio del vídeo);
+  - `risa`: clic, se ríe o te habla (3 trozos, por turnos).
+  Los pájaros se posan en el borde del vídeo (`$script:posaderos`, `Teto-Cabeza` = arriba en el centro). Solo se repinta el vídeo al cambiar de foto (`Teto-Invalidar-Video`).
+- **Intro** `Transicion-Teto` (`$TetoIntro`, `Teto-Intro-Foto`, `Teto-Intro-Ms`; ~15,6 s): el vídeo ENTERO (16:9, 512×288, sin recortar) en un marco blanco sobre el rosa de rayas. Fotos `skins\teto\intro\000-059` = principio del vídeo (0–5,9 s) y `060-159` = estribillo (37,4–47,3 s). En el salto, una bandada cruza el marco y la canción pasa al estribillo (único corte que no es del vídeo). Al final, KASANE TETO, la pegatina BIRDBRAIN y los créditos. Al usuario NO le gustó la versión con muchos cortes rápidos y el vídeo recortado a pantalla completa.
+- Todo se monta con `scratchpad\bb\montar2.py` desde `~\Downloads\BIRDBRAIN (w_ OK Glass) feat. Kasane Teto (1080p) [savefrom.info].mp4` (tiempos de cada plano en `scratchpad\bb\planos.jpg`).
+- Ya no se usan: `foto1-4.jpg`.
+
+## Capri (Cyberpunk: Edgerunners 2)
+
+- Estilo `capri`, grupo **Anime** ('Cyberpunk: Edgerunners 2'). Ficha en `lore\personajes\Capri.md`. **No hay sprites oficiales**: los sprites salen del programa fan *Capri Desktop* (https://github.com/hawktuahs/capri-cyberpunk, basado en lachydotmcg/capri-desktop). El usuario dio permiso; el agradecimiento con el enlace va en el README («Agradecimientos»), en `skins\capri\CREDITOS.txt` y al final de la intro. Su personalidad sale del `Persona` de ese programa (`app\Brain.cs`).
+- Sprites = tiras PNG cuantizadas a 256 colores (pesan poco): actor 'C' con `Tiras` `main` (idle 16), `parpadeo` (blink 4), `grin` (16), `glitch` (10), `sleep` (16), `wake` (13), `perch` (16; recortada a 240 de ancho para que tenga la misma escala). Extras cargados con `Cortar-Tira` en `$script:cpTiras`: `hi_box` (holograma al clic), `box_cutins` (ojos de "otra mente"), `screen_takeover` (toma de control).
+- Estado en `$script:cp` (`Sync, Tomas, Ult, Holo, Banner, BannerT, Toma, Mente, Clics, Estado`), números en `$CpTiempos`. Funciones `Cp-Reset, Cp-Liberar, Cp-Despertar, Cp-App, Cp-Toma, Cp-Mente, Cp-Clic, Cp-Tick, Cp-Pintar`.
+- Mecánica: cada app sube la SINCRONÍA (+17) con el cartel «EJECUTANDO » APP»; al 100 % → TOMA DE CONTROL (su animación encima de la escena, franjas de glitch, `Toma`). Clic → sonríe y holograma; cada 4 clics → otra mente (`Mentes`, «[MENTE #NN]»). Sola 45 s → se sienta (`Sentada`); 2 min → se duerme (`Duerme`); una app o un clic → despierta (`Despierta`). La cabecera enseña tu usuario de Windows como HOST.
+- Intro `Transicion-Capri` (`$CpIntro`, ~10,6 s, por el reloj; sonidos sintetizados `boot, pulso, teclas, glitch, toma, holo`): biochip de Arasaka y PROJECT CAPRICORN → fusionando psiques 37/37 → despierta (wake) → toma de control → holograma, título CAPRI y su frase.
+- JSON con `Mentes`, `Toma`, `Sentada`, `Duerme`, `Despierta` además de lo normal. 30 skins opinan de ella (no los self-inserts ni las archivadas) y hay 5 charlas (c00lgui, Angela, Token, Tetra, Shedletsky).
+- `scratchpad\formato.py` (`volcar`/`texto`) reproduce exactamente el formato de los JSON de `dialogos` (CRLF, listas en una línea dentro de diccionarios).
+
+## Todd Howard (versión parodia de «It Just Works», The Chalkeaters)
+
+- Estilo `todd`, grupo **YouTube** ('The Chalkeaters'). Ficha en `lore\personajes\Todd Howard.md`. Sin opiniones cruzadas ni charlas todavía (como Silix: `AlVenirDe` y `Opina` vacíos).
+- **Marioneta de papel** como en el videoclip, dibujada en `Td-Pintar` (el actor 'T' es invisible, `clic.png`, solo recoge los clics). Piezas recortadas del vídeo (`~\Downloads\Todd Howard Song — It Just Works ... .mp4`) por su contorno blanco (relleno desde los bordes con Pillow): `cabeza.png` (110 s), `cuerpo.png` (el esmoquin, 110 s), `mano.png` (110 s) y `mano_izq.png` (la misma, volteada). `cabeza_habla.png` = la boca abierta: la cabeza se corta por la boca (y=213 de la pieza) y la mandíbula baja 17 px con un hueco oscuro, como la mueve el vídeo.
+- `Td-Piezas` reescala las piezas UNA vez al tamaño de pantalla (`$TdEscala` × `$script:K`) y las guarda con su ancho y alto; `Td-Pintar` las dibuja directamente sin llamar a funciones (en PowerShell cada llamada cuesta: con una función por pieza la escena tardaba el doble). Se mece de lado a lado (sin girar), da botecitos y abre la boca cada `$TdTiempos.Boca` ms mientras se escribe el bocadillo.
+- Estado en `$script:td` (`Apps, Bugs, Skyrims, Gesto, Sello, Bug, Edicion`), números en `$TdTiempos`, listas `$TdBugs` y `$TdEdiciones`. Funciones `Td-Reset, Td-Piezas, Td-Soltar-Piezas, Td-Liberar, Td-Gesto, Td-Bug, Td-App, Td-Clic, Td-Tick, Td-Pintar`. Cada app: sello IT JUST WORKS + `works.mp3` (81,4-83,6 s de la canción); 35 % BUG en el escenario; cada 5 apps una edición nueva de Skyrim (frases `Bug` y `Relanzar` del JSON, `{0}` = la edición).
+- El rótulo de Skyrim y el cartel del bug son **opacos** a propósito: con transparencia, GDI+ dejaba manchas blancas sobre el público del fondo.
+- Intro `Transicion-Todd` (`$TdIntro`) **PROVISIONAL** (el usuario la cambiará): los primeros 16 s del videoclip (presentador, logo del E3, título IT JUST WORKS hasta que sale Todd) en `skins\todd\intro\001-241.jpg` (15 fps, 640×360) + `intro.mp3`, como la de Soft Fuzzy Man. OJO: sus variables son `$script:hw*`; `$script:ti*` ya las usa la intro de Teto.
+- Fondo: `escenario.jpg` (el escenario vacío del segundo 13,9).
+
 ## Mathew (self insert de joselitoo79)
 
 - Estilo `mathew`, grupo **Amigos**. La fursona del creador del panel (panda rojo). **De momento sin mecánica y con frases genéricas; a propósito sin charlas ni opiniones cruzadas** (como Ellie): su JSON tiene `PorApp`, `AlVenirDe` y `Opina` vacíos.
