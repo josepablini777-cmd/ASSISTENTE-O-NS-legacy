@@ -349,3 +349,13 @@ PowerShell no basta para recortar fondos o editar imágenes. Lo que ha funcionad
 - Las victorias se guardan en `ajustes.txt` (`KnightVictorias`).
 - OJO: en PowerShell `$T` y `$t` son la misma variable; en el minijuego los tiempos van en `$KT`.
 - Prueba: el script de prueba se pausa mientras `$script:transicion` es true; para el minijuego, usar `if ($script:transicion -and -not $script:kg)` y fotografiar `$script:kgOv` directamente.
+
+## Descargador de vídeos (c00lgui video downl0ader)
+
+- Sección `DESCARGADOR DE VÍDEOS` de `c00lgui.ps1` (prefijo `Dsc-`, estado en `$script:dsc`, ventana `$script:vDsc`). Se abre con el botón de serie **"Descargar vídeos"** (`Abrir = 'c00lgui:descargador'`, lo intercepta `Lanzar` al principio) o desde Ajustes > "Descargador de vídeos". Quien tenga su propio `botones.txt` puede añadirse el botón con ese `Abrir`.
+- Ventana propia sin bordes con la estética de c00lgui (negro, bordes rojos, Arial Black, título con glitch que respeta el modo seguro). Cerrarla la esconde: la descarga sigue y el personaje del panel avisa al terminar (`Dsc-Avisar-Panel`). Al cerrar el panel se corta la descarga (`Dsc-Parar` en `FormClosing`).
+- Modos: VÍDEO MP4 (calidad MÁX/1080p/720p/480p: `-S res[:tope],fps,vcodec:h264,acodec:m4a`) o SOLO AUDIO MP3. Ajustes `DscCarpeta` ('' = Descargas), `DscModo`, `DscCalidad` en `ajustes.txt`. `--no-playlist` siempre.
+- **El motor** = yt-dlp + ffmpeg (versión *shared* de yt-dlp/FFmpeg-Builds, 88 MB) + deno (YouTube lo necesita: sin él faltan formatos). `Dsc-Motor` lo busca en `herramientas\` del panel (en `.gitignore`), en `%USERPROFILE%\herramientas` y en el PATH. Si falta, `Dsc-Instalar` lo baja de GitHub (enlaces `releases/latest`, tabla `$DscPiezas`), **comprueba la huella SHA-256** con la que publica cada proyecto y descomprime en otro proceso de PowerShell oculto (`$DscPlantillaZip`). ACTUALIZAR MOTOR = `yt-dlp -U`.
+- **Sin hilos de PowerShell**: todo lo mira `$dscTimer` (100 ms). HTTP: `CopyToAsync` y se lee `FileStream.Position` (leer trozo a trozo desde el timer iba a ~150 KB/s). yt-dlp: `Process` con salida redirigida y `ReadLineAsync` (`Dsc-Leer`). yt-dlp escribe líneas marcadas (`--progress-template`/`--print`): `C00L|bytes|total|estimado|vel|eta`, `C00LTIT|título`, `C00LFIN|ruta`; `Dsc-Salida` las lee y `Dsc-Traducir` pasa los ERROR a español.
+- OJO: no uses `Enabled = $false` en sus botones planos (WinForms los deja sin texto): `Dsc-Marcar $b $sel $apagado` los pone grises. Al cancelar se borran los `.part`/`.ytdl` de esa descarga.
+- Prueba: redefinir `Dsc-Motor` para que solo mire una carpeta vacía y `$DscMotorDir` = esa carpeta simula un PC sin motor. `DrawToBitmap` no pinta el RichTextBox de la consola (sale el marco vacío): revisar `$script:dscLog.Text`.

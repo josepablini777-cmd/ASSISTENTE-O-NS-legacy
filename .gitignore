@@ -6,3 +6,6 @@ ajustes.txt
 
 # botones propios de cada persona (se crean desde Ajustes > Editar botones)
 botones.txt
+
+# motor del descargador de vídeos (yt-dlp, ffmpeg, deno): se descarga solo desde el panel
+herramientas/

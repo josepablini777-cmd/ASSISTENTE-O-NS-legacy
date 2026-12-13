@@ -1,4 +1,4 @@
-﻿# c00lgui v7.2 - panel lanzador con skins de asistentes
+﻿# c00lgui v7.5 - panel lanzador con skins de asistentes
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 # el panel mide su propio escalado de pantalla para que nada se corte
@@ -61,6 +61,7 @@ $script:aj = [ordered]@{
     Epilepsia = $false   # modo seguro: sin destellos, parpadeos, temblores ni intros (ver Sin-Destellos)
     KnightVictorias = 0   # victorias en el minijuego del Roaring Knight
     AngelaDia = 1   # día de Lobotomy Corporation en la skin de Angela (sube al completar la cuota de energía)
+    DscCarpeta = ''; DscModo = 'video'; DscCalidad = 'max'   # descargador de vídeos: carpeta ('' = Descargas), MP4 o MP3, calidad
 }
 function Cargar-Ajustes {
     if (-not (Test-Path $ArchivoAjustes)) { return }
@@ -92,6 +93,7 @@ $script:K = [float]($script:dpiBase * $script:aj.Tamano)
 # Nombre = texto del botón | Abrir = programa, archivo, carpeta o URL | Web = (opcional) URL si el programa no está instalado
 $BotonesDeSerie = @(
     @{ Nombre = 'YouTube';       Abrir = 'https://www.youtube.com' }
+    @{ Nombre = 'Descargar vídeos'; Abrir = 'c00lgui:descargador' }   # abre el descargador del panel (no es un programa)
     @{ Nombre = 'Word';          Abrir = 'winword.exe';  Web = 'https://www.office.com/launch/word' }
     @{ Nombre = 'Excel';         Abrir = 'excel.exe';    Web = 'https://www.office.com/launch/excel' }
     @{ Nombre = 'PowerPoint';    Abrir = 'powerpnt.exe'; Web = 'https://www.office.com/launch/powerpoint' }
@@ -192,7 +194,7 @@ $SxSerif = if (@((New-Object System.Drawing.Text.InstalledFontCollection).Famili
 $Skins = [ordered]@{
     # ================================================================ c00lgui
     'c00lgui' = @{
-        Estilo = 'hacker'; Titulo = 'c00lgui'; Sub = 'v7.4'; Alto = 312
+        Estilo = 'hacker'; Titulo = 'c00lgui'; Sub = 'v7.5'; Alto = 312
         Fondo = (C 0 0 0); Borde = (C 255 0 0); Sombra = (C 90 0 0)
         TituloColor = (C 255 0 0); SubColor = (C 140 0 0)
         BtnFondo = (C 0 0 0); BtnTexto = (C 255 255 255); BtnTextoHover = (C 255 40 40); BtnBorde = (C 255 0 0); BtnBordeAncho = 1
@@ -15072,6 +15074,12 @@ function Lanzar($item) {
         Decir '*Rompes la telaraña.* Qué fuerte eres, cielo... vuelve a pulsar para abrirlo.'
         return
     }
+    # botón especial: el descargador de vídeos del panel
+    if ($item.Abrir -eq 'c00lgui:descargador') {
+        Mostrar-Descargador
+        Decir 'Descargador de vídeos abierto. Pega un enlace y dale a DESCARGAR.'
+        return
+    }
     $linea = Azar $k.PorApp[$item.Nombre]
     if (-not $linea) { $linea = Azar $k.Frases }
     try {
@@ -15355,6 +15363,707 @@ function Efecto-Entrada($prev) {
     }
 }
 
+# ================= DESCARGADOR DE VÍDEOS (c00lgui video downl0ader) =================
+# Ventana propia, con la estética de c00lgui (negro, bordes rojos, Arial Black), para bajar vídeos (MP4) o el audio (MP3)
+# de YouTube y de cientos de webs más con yt-dlp. Se abre con el botón "Descargar vídeos" (Abrir = 'c00lgui:descargador',
+# lo intercepta Lanzar) o desde Ajustes > Descargador de vídeos.
+# EL MOTOR = yt-dlp (descarga) + ffmpeg (une vídeo y audio, saca MP3) + deno (YouTube lo necesita para algunos formatos).
+#   Dsc-Motor lo busca en herramientas\ del panel, en %USERPROFILE%\herramientas y en el PATH.
+#   Si falta algo, el botón grande / COMPLETAR MOTOR lo descarga de GitHub (última versión), comprueba su huella SHA-256 con
+#   la que publica cada proyecto y lo guarda en herramientas\ (está en .gitignore, no se sube).
+# SIN HILOS: todo va por el temporizador $dscTimer (100 ms). La descarga HTTP (Dsc-Http-*) usa ReadAsync y la salida de yt-dlp
+#   ReadLineAsync; en cada tick se mira qué ha terminado. Así PowerShell nunca ejecuta código fuera del hilo de la ventana.
+# Estado en $script:dsc; ajustes DscCarpeta, DscModo ('video'/'audio') y DscCalidad ('max','1080','720','480') en ajustes.txt.
+# yt-dlp escribe líneas marcadas que se leen en Dsc-Salida: C00L|bytes|total|estimado|velocidad|eta, C00LTIT|título, C00LFIN|ruta.
+$DscMotorDir = Join-Path $Raiz 'herramientas'
+$DscPiezas = @(
+    @{ Nombre = 'yt-dlp'; Clave = 'yt'; Mb = 23; Zip = $false
+       Url = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
+       Sumas = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS'; Linea = 'yt-dlp.exe' }
+    @{ Nombre = 'ffmpeg'; Clave = 'ff'; Mb = 88; Zip = $true; Filtro = '*/bin/*'
+       Url = 'https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip'
+       Sumas = 'https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256'; Linea = 'ffmpeg-master-latest-win64-gpl-shared.zip' }
+    @{ Nombre = 'deno'; Clave = 'de'; Mb = 42; Zip = $true; Filtro = '*deno.exe'
+       Url = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip'
+       Sumas = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum'; Linea = 'Hash' }
+)
+$DscW = 560; $DscH = 470
+$script:vDsc = $null; $script:dsc = $null; $script:dscHttp = $null; $script:dscArrastre = $null
+$dscTimer = New-Object System.Windows.Forms.Timer; $dscTimer.Interval = 100
+$dscTimer.Add_Tick({
+    try { Dsc-Tick } catch { $dscTimer.Stop(); try { Dsc-Fallo "Error interno del descargador: $($_.Exception.Message)" } catch {} }
+})
+
+function Dsc-Motor {
+    # dónde está cada pieza del motor ('' si no está)
+    $m = @{ yt = ''; ff = ''; de = '' }
+    foreach ($c in @((Join-Path $DscMotorDir 'yt-dlp.exe'), (Join-Path $env:USERPROFILE 'herramientas\yt-dlp\yt-dlp.exe'))) { if (Test-Path $c) { $m.yt = $c; break } }
+    if (-not $m.yt) { $gc = Get-Command yt-dlp.exe -ErrorAction SilentlyContinue | Select-Object -First 1; if ($gc) { $m.yt = $gc.Source } }
+    $c = Join-Path $DscMotorDir 'ffmpeg\ffmpeg.exe'
+    if (Test-Path $c) { $m.ff = $c } else {
+        $gc = Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($gc) { $m.ff = $gc.Source } else {
+            $gc = Get-ChildItem (Join-Path $env:USERPROFILE 'herramientas\ffmpeg') -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($gc) { $m.ff = $gc.FullName }
+        }
+    }
+    $c = Join-Path $DscMotorDir 'deno.exe'
+    if (Test-Path $c) { $m.de = $c } else { $gc = Get-Command deno.exe -ErrorAction SilentlyContinue | Select-Object -First 1; if ($gc) { $m.de = $gc.Source } }
+    return $m
+}
+function Dsc-Faltan { $m = Dsc-Motor; return @($DscPiezas | Where-Object { -not $m[$_.Clave] }) }
+function Dsc-Carpeta {
+    $c = [string]$script:aj.DscCarpeta
+    if ($c -and (Test-Path $c)) { return $c }
+    return (Join-Path $env:USERPROFILE 'Downloads')
+}
+function Dsc-Ocupado { return [bool]($script:dsc -and $script:dsc.Trabajo) }
+
+# ---------- textos ----------
+function Dsc-Num($s) { $n = 0.0; if ([double]::TryParse([string]$s, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$n)) { return $n } else { return -1.0 } }
+function Dsc-Tam($b) {
+    if ($b -lt 0) { return '?' }
+    if ($b -ge 1GB) { return ('{0:N2} GB' -f ($b / 1GB)) } elseif ($b -ge 1MB) { return ('{0:N1} MB' -f ($b / 1MB)) } else { return ('{0:N0} KB' -f ($b / 1KB)) }
+}
+function Dsc-Reloj($s) {
+    if ($s -lt 0) { return '' }
+    $s = [int]$s
+    if ($s -ge 3600) { return ('{0}:{1:00}:{2:00}' -f [int][Math]::Floor($s / 3600), [int][Math]::Floor(($s % 3600) / 60), ($s % 60)) }
+    return ('{0}:{1:00}' -f [int][Math]::Floor($s / 60), ($s % 60))
+}
+# argumento para la línea de comandos de Windows (comillas y barras como las entiende yt-dlp)
+function Dsc-Arg($s) {
+    $s = [string]$s
+    if ($s -and $s -notmatch '[\s"]') { return $s }
+    $s = $s -replace '(\\*)"', '$1$1\"'
+    $s = $s -replace '(\\+)$', '$1$1'
+    return '"' + $s + '"'
+}
+# errores de yt-dlp (en inglés) a algo que se entienda
+function Dsc-Traducir($m) {
+    if ($m -match 'confirm your age|age-restricted|age restricted') { return 'El vídeo tiene restricción de edad: hace falta iniciar sesión.' }
+    if ($m -match 'not a bot') { return 'YouTube cree que eres un bot y pide iniciar sesión. Espera un rato o prueba con otro vídeo.' }
+    if ($m -match 'Private video') { return 'Ese vídeo es privado.' }
+    if ($m -match 'members-only|Join this channel') { return 'Ese vídeo es solo para miembros del canal.' }
+    if ($m -match 'live event will begin|Premieres in|is upcoming') { return 'Ese directo o estreno todavía no ha empezado.' }
+    if ($m -match 'unavailable|does not exist|been removed|terminated') { return 'El vídeo no existe o lo han quitado.' }
+    if ($m -match 'Unsupported URL') { return 'Esa página no es compatible con el descargador.' }
+    if ($m -match 'is not a valid URL') { return 'Eso no parece un enlace.' }
+    if ($m -match 'HTTP Error 403|Forbidden') { return 'La web ha bloqueado la descarga. Pulsa ACTUALIZAR MOTOR y prueba otra vez.' }
+    if ($m -match 'getaddrinfo|Failed to resolve|timed out|Unable to download webpage|Connection|Network') { return 'No hay conexión (o la web no responde).' }
+    if ($m -match 'ffmpeg|ffprobe') { return 'Falta ffmpeg para este formato. Pulsa COMPLETAR MOTOR.' }
+    return 'Algo ha fallado en la descarga.'
+}
+function Dsc-Log($texto, $color) {
+    $rt = $script:dscLog; if (-not $rt -or $rt.IsDisposed) { return }
+    $col = switch ($color) { 'rojo' { (C 255 45 45) } 'gris' { (C 125 125 125) } 'oscuro' { (C 150 0 0) } default { (C 235 235 235) } }
+    if ($rt.TextLength -gt 60000) { $rt.Clear() }
+    $rt.SelectionStart = $rt.TextLength; $rt.SelectionLength = 0; $rt.SelectionColor = $col
+    $rt.AppendText('> ' + [string]$texto + "`n")
+    $rt.SelectionColor = $rt.ForeColor
+    $rt.SelectionStart = $rt.TextLength; $rt.ScrollToCaret()
+}
+function Dsc-Glitch($ms = 500) {
+    if ($script:aj.Epilepsia -or -not $script:dsc) { return }
+    $script:dsc.GlitchHasta = [Environment]::TickCount + $ms
+    $dscTimer.Start()
+}
+# el personaje del panel comenta la descarga (si no hay una intro o un glitch en marcha)
+function Dsc-Avisar-Panel($texto) { try { if (-not (Ocupado)) { Decir $texto } } catch {} }
+
+# ---------- descarga HTTP por trozos (para instalar el motor) ----------
+function Dsc-Http-Empezar($url, $destino) {
+    $req = [System.Net.HttpWebRequest]::Create($url)
+    $req.UserAgent = 'c00lgui-downloader'; $req.AllowAutoRedirect = $true
+    $script:dscHttp = @{ T = $req.GetResponseAsync(); Resp = $null; S = $null; F = $null; Copia = $null; Destino = $destino
+        Got = 0; Total = -1; Error = $null; Ult = [Environment]::TickCount }
+}
+function Dsc-Http-Cerrar {
+    $h = $script:dscHttp; if (-not $h) { return }
+    foreach ($x in @($h.F, $h.S, $h.Resp)) { if ($x) { try { $x.Dispose() } catch {} } }
+    $h.F = $null; $h.S = $null; $h.Resp = $null
+}
+# devuelve $true cuando ha terminado (bien o con $script:dscHttp.Error)
+# La copia la hace .NET por su cuenta (CopyToAsync, sin código de PowerShell en otro hilo); aquí solo se mira cuánto lleva.
+# (Leer trozo a trozo desde el temporizador iba a ~150 KB/s: un trozo por tick.)
+function Dsc-Http-Tick {
+    $h = $script:dscHttp
+    try {
+        if (-not $h.Resp) {
+            if (-not $h.T.IsCompleted) {
+                if ([Environment]::TickCount - $h.Ult -gt 30000) { $h.Error = 'GitHub no responde.'; return $true }
+                return $false
+            }
+            if ($h.T.IsFaulted) { $h.Error = $h.T.Exception.InnerException.Message; return $true }
+            $h.Resp = $h.T.Result; $h.Total = $h.Resp.ContentLength
+            $h.S = $h.Resp.GetResponseStream(); $h.F = [System.IO.File]::Create($h.Destino)
+            $h.Copia = $h.S.CopyToAsync($h.F, 262144); $h.Ult = [Environment]::TickCount
+        }
+        if ($h.Copia.IsCompleted) {
+            if ($h.Copia.IsFaulted) { $h.Error = $h.Copia.Exception.InnerException.Message }
+            else { $h.F.Flush(); $h.Got = $h.F.Length; if ($h.Total -gt 0 -and $h.Got -ne $h.Total) { $h.Error = 'La descarga ha llegado incompleta.' } }
+            Dsc-Http-Cerrar; return $true
+        }
+        $pos = $h.F.Position
+        if ($pos -ne $h.Got) { $h.Got = $pos; $h.Ult = [Environment]::TickCount }
+        if ([Environment]::TickCount - $h.Ult -gt 30000) { $h.Error = 'La descarga se ha quedado parada.'; Dsc-Http-Cerrar; return $true }
+    } catch { $h.Error = $_.Exception.Message; Dsc-Http-Cerrar; return $true }
+    return $false
+}
+
+# ---------- instalar el motor ----------
+function Dsc-Instalar {
+    if (Dsc-Ocupado) { return }
+    $faltan = Dsc-Faltan
+    if (-not $faltan.Count) { Dsc-Log 'El motor ya está completo.'; Dsc-Estado; return }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    try { New-Item -ItemType Directory -Force $DscMotorDir | Out-Null } catch { Dsc-Fallo "No se puede crear la carpeta $DscMotorDir."; return }
+    $d = $script:dsc
+    $d.Trabajo = 'instalar'; $d.Error = $null; $d.Cola = New-Object System.Collections.ArrayList; [void]$d.Cola.AddRange($faltan)
+    $d.NPiezas = $faltan.Count; $d.IPieza = 0; $d.Pct = 0.0; $d.Got = 0; $d.Tot = -1; $d.Vel = -1; $d.Eta = -1; $d.Titulo = ''
+    $mb = 0; foreach ($p in $faltan) { $mb += $p.Mb }
+    Dsc-Log ("instalando el motor: {0} (~{1} MB, desde GitHub)" -f (($faltan | ForEach-Object { $_.Nombre }) -join ' + '), $mb)
+    Dsc-Glitch 400
+    Dsc-Siguiente-Pieza
+    Dsc-Estado; $dscTimer.Start()
+}
+function Dsc-Siguiente-Pieza {
+    $d = $script:dsc
+    if ($d.Cola.Count -eq 0) {
+        Dsc-Log 'MOTOR INSTALADO. Ya puedes descargar.'
+        $d.Trabajo = $null; $d.Fase = 'listo'; $d.Pct = 1.0; Dsc-Glitch 700; Dsc-Estado
+        Dsc-Avisar-Panel 'Motor del descargador instalado. Ya puedes bajar vídeos.'
+        return
+    }
+    $d.Pz = $d.Cola[0]; $d.Cola.RemoveAt(0); $d.IPieza++
+    $d.Paso = 'sumas'; $d.Pct = 0.0; $d.Got = 0; $d.Tot = -1; $d.Vel = -1; $d.Eta = -1; $d.Titulo = "$($d.Pz.Nombre) (última versión)"
+    $d.Tmp = Join-Path $DscMotorDir ('_' + $d.Pz.Nombre + '.sumas')
+    Dsc-Log "[$($d.Pz.Nombre)] pidiendo su huella de seguridad..." 'gris'
+    Dsc-Http-Empezar $d.Pz.Sumas $d.Tmp
+}
+# descomprime en otro proceso de PowerShell (sin ventana) para que el panel no se congele
+$DscPlantillaZip = @'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$z = [IO.Compression.ZipFile]::OpenRead('{ZIP}')
+New-Item -ItemType Directory -Force '{DEST}' | Out-Null
+foreach ($e in $z.Entries) {
+    if ($e.Name -and $e.FullName -like '{FILTRO}' -and $e.Name -ne 'ffplay.exe') { [IO.Compression.ZipFileExtensions]::ExtractToFile($e, (Join-Path '{DEST}' $e.Name), $true) }
+}
+$z.Dispose()
+'@
+function Dsc-Tick-Instalar {
+    $d = $script:dsc; $pz = $d.Pz
+    switch ($d.Paso) {
+        'sumas' {
+            if (-not (Dsc-Http-Tick)) { return }
+            if ($script:dscHttp.Error) { Dsc-Fallo "No se pudo descargar la huella de $($pz.Nombre): $($script:dscHttp.Error)"; return }
+            $linea = @(Get-Content $d.Tmp -ErrorAction SilentlyContinue | Where-Object { $_ -like "*$($pz.Linea)*" })[0]
+            Remove-Item $d.Tmp -Force -ErrorAction SilentlyContinue
+            if ([string]$linea -notmatch '([0-9a-fA-F]{64})') { Dsc-Fallo "La huella de $($pz.Nombre) no tiene el formato esperado."; return }
+            $d.Huella = $Matches[1].ToLower()
+            $d.Tmp = Join-Path $DscMotorDir ('_' + $pz.Nombre + $(if ($pz.Zip) { '.zip' } else { '.exe' }))
+            $d.Paso = 'bajar'; $d.VelT = [Environment]::TickCount; $d.VelB = 0
+            Dsc-Log "[$($pz.Nombre)] descargando..."
+            Dsc-Http-Empezar $pz.Url $d.Tmp
+        }
+        'bajar' {
+            $fin = Dsc-Http-Tick
+            $h = $script:dscHttp
+            $d.Got = $h.Got; $d.Tot = $h.Total; if ($h.Total -gt 0) { $d.Pct = [Math]::Min(1.0, $h.Got / $h.Total) }
+            $ahora = [Environment]::TickCount
+            if ($ahora - $d.VelT -ge 1000) {
+                $d.Vel = ($h.Got - $d.VelB) * 1000.0 / ($ahora - $d.VelT); $d.VelT = $ahora; $d.VelB = $h.Got
+                $d.Eta = $(if ($d.Vel -gt 0 -and $h.Total -gt 0) { ($h.Total - $h.Got) / $d.Vel } else { -1 })
+            }
+            Dsc-Invalidar-Barra
+            if (-not $fin) { return }
+            if ($h.Error) { Remove-Item $d.Tmp -Force -ErrorAction SilentlyContinue; Dsc-Fallo "No se pudo descargar $($pz.Nombre): $($h.Error)"; return }
+            $d.Paso = 'huella'; Dsc-Invalidar-Barra
+            $hash = (Get-FileHash $d.Tmp -Algorithm SHA256).Hash.ToLower()
+            if ($hash -ne $d.Huella) {
+                Remove-Item $d.Tmp -Force -ErrorAction SilentlyContinue
+                Dsc-Fallo "La huella de $($pz.Nombre) NO coincide con la oficial: lo he borrado por seguridad."; return
+            }
+            Dsc-Log "[$($pz.Nombre)] huella SHA-256 correcta ($($hash.Substring(0, 12))...)" 'gris'
+            if (-not $pz.Zip) {
+                Move-Item $d.Tmp (Join-Path $DscMotorDir 'yt-dlp.exe') -Force
+                Dsc-Log "[$($pz.Nombre)] instalado"; Dsc-Siguiente-Pieza; return
+            }
+            $dest = $(if ($pz.Clave -eq 'ff') { Join-Path $DscMotorDir 'ffmpeg' } else { $DscMotorDir })
+            $cmd = $DscPlantillaZip.Replace('{ZIP}', ($d.Tmp -replace "'", "''")).Replace('{DEST}', ($dest -replace "'", "''")).Replace('{FILTRO}', $pz.Filtro)
+            $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+            $d.Paso = 'zip'
+            $d.ZipProc = Start-Process powershell.exe -ArgumentList "-NoProfile -NonInteractive -EncodedCommand $enc" -WindowStyle Hidden -PassThru
+            Dsc-Log "[$($pz.Nombre)] descomprimiendo..." 'gris'
+        }
+        'zip' {
+            if (-not $d.ZipProc.HasExited) { return }
+            Remove-Item $d.Tmp -Force -ErrorAction SilentlyContinue
+            $exe = $(if ($pz.Clave -eq 'ff') { Join-Path $DscMotorDir 'ffmpeg\ffmpeg.exe' } else { Join-Path $DscMotorDir 'deno.exe' })
+            if (-not (Test-Path $exe)) { Dsc-Fallo "No se pudo descomprimir $($pz.Nombre)."; return }
+            Dsc-Log "[$($pz.Nombre)] instalado"; Dsc-Siguiente-Pieza
+        }
+    }
+}
+
+# ---------- yt-dlp (descargar y actualizar) ----------
+function Dsc-Lanzar($exe, $argumentos) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.Arguments = (@($argumentos | ForEach-Object { Dsc-Arg $_ }) -join ' ')
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8; $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    $psi.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $d = $script:dsc
+    $d.Proc = $p; $d.TOut = $p.StandardOutput.ReadLineAsync(); $d.TErr = $p.StandardError.ReadLineAsync()
+}
+# lee lo que haya escrito yt-dlp sin esperar; $true cuando ha terminado del todo
+function Dsc-Leer {
+    $d = $script:dsc
+    for ($i = 0; $i -lt 300; $i++) {
+        $hubo = $false
+        if ($d.TOut -and $d.TOut.IsCompleted) {
+            $l = $null; try { $l = $d.TOut.Result } catch {}
+            if ($null -eq $l) { $d.TOut = $null } else { Dsc-Salida $l; $d.TOut = $d.Proc.StandardOutput.ReadLineAsync(); $hubo = $true }
+        }
+        if ($d.TErr -and $d.TErr.IsCompleted) {
+            $l = $null; try { $l = $d.TErr.Result } catch {}
+            if ($null -eq $l) { $d.TErr = $null } else { Dsc-Salida $l; $d.TErr = $d.Proc.StandardError.ReadLineAsync(); $hubo = $true }
+        }
+        if (-not $hubo) { break }
+    }
+    return (-not $d.TOut -and -not $d.TErr -and $d.Proc.HasExited)
+}
+function Dsc-Salida($l) {
+    $d = $script:dsc
+    if (-not $l) { return }
+    if ($l.StartsWith('C00L|')) {
+        $p = $l.Split('|')
+        $got = Dsc-Num $p[1]; $tot = Dsc-Num $p[2]; if ($tot -le 0) { $tot = Dsc-Num $p[3] }
+        if ($got -ge 0 -and $got -lt $d.UltBytes) { $d.Parte++ }   # empieza otra pieza (el audio después del vídeo)
+        if ($got -ge 0) { $d.UltBytes = $got }
+        $d.Got = $got; $d.Tot = $tot; $d.Vel = Dsc-Num $p[4]; $d.Eta = Dsc-Num $p[5]
+        if ($tot -gt 0 -and $got -ge 0) { $d.Pct = [Math]::Min(1.0, $got / $tot) }
+        Dsc-Invalidar-Barra; return
+    }
+    if ($l.StartsWith('C00LTIT|')) {
+        $t = $l.Substring(8)
+        if ($t -ne $d.Titulo) { $d.Titulo = $t; Dsc-Log "objetivo: $t" }
+        return
+    }
+    if ($l.StartsWith('C00LFIN|')) { $d.Archivo = $l.Substring(8); return }
+    if ($l -match '^ERROR:\s*(.*)$') {
+        $orig = $Matches[1]; $d.Error = Dsc-Traducir $orig
+        Dsc-Log $d.Error 'rojo'; Dsc-Log ('   ' + $orig) 'gris'; return
+    }
+    if ($l -match '^WARNING:') { Dsc-Log $l 'gris'; return }
+    Dsc-Log $l 'gris'
+}
+function Dsc-Descargar {
+    if (Dsc-Ocupado) { return }
+    $url = $script:dscUrl.Text.Trim()
+    if ($url -notmatch '^https?://\S+$') { Dsc-Log 'Pega primero un enlace (tiene que empezar por http).' 'rojo'; Dsc-Glitch 300; return }
+    $m = Dsc-Motor
+    if (-not $m.yt) { Dsc-Instalar; return }
+    $audio = ($script:aj.DscModo -eq 'audio')
+    if ($audio -and -not $m.ff) { Dsc-Log 'Para sacar el MP3 hace falta ffmpeg: pulsa COMPLETAR MOTOR.' 'rojo'; return }
+    $carpeta = Dsc-Carpeta
+    try { New-Item -ItemType Directory -Force $carpeta | Out-Null } catch {}
+    $a = New-Object System.Collections.ArrayList
+    [void]$a.AddRange(@('--no-playlist', '--newline', '--progress', '--color', 'never', '--no-simulate', '--no-mtime', '--encoding', 'utf-8'))
+    [void]$a.AddRange(@('--progress-template', 'download:C00L|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s'))
+    [void]$a.AddRange(@('--print', 'before_dl:C00LTIT|%(title)s', '--print', 'after_move:C00LFIN|%(filepath)s'))
+    [void]$a.AddRange(@('-o', (Join-Path $carpeta '%(title).150B [%(id)s].%(ext)s')))
+    if ($m.ff) { [void]$a.AddRange(@('--ffmpeg-location', (Split-Path $m.ff))) }
+    if ($m.de) { [void]$a.AddRange(@('--js-runtimes', "deno:$($m.de)")) }
+    if ($audio) {
+        [void]$a.AddRange(@('-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0', '--embed-metadata'))
+        $que = 'audio MP3'
+    } elseif ($m.ff) {
+        # MÁX = la resolución más alta que haya (puede ser 4K); si no, el tope elegido. A igual calidad, mejor H.264 + AAC (se abre en todas partes)
+        $tope = $(if ($script:aj.DscCalidad -in @('1080', '720', '480')) { ':' + $script:aj.DscCalidad } else { '' })
+        [void]$a.AddRange(@('-f', 'bv*+ba/b', '-S', "res$tope,fps,vcodec:h264,acodec:m4a", '--merge-output-format', 'mp4'))
+        $que = "vídeo MP4 ($(if ($tope) { $script:aj.DscCalidad + 'p' } else { 'calidad máxima' }))"
+    } else {
+        [void]$a.AddRange(@('-f', 'b[ext=mp4]/b'))
+        $que = 'vídeo MP4'
+        Dsc-Log 'sin ffmpeg la calidad está limitada: pulsa COMPLETAR MOTOR para tenerla toda.' 'gris'
+    }
+    [void]$a.Add($url)
+    $d = $script:dsc
+    $d.Trabajo = 'bajar'; $d.Fase = ''; $d.Titulo = ''; $d.Archivo = ''; $d.Error = $null; $d.Cancelado = $false
+    $d.Parte = 1; $d.UltBytes = 0; $d.Pct = 0.0; $d.Got = -1; $d.Tot = -1; $d.Vel = -1; $d.Eta = -1; $d.Audio = $audio; $d.ConFf = [bool]$m.ff
+    $d.Desde = (Get-Date).AddSeconds(-2); $d.CarpetaUsada = $carpeta
+    Dsc-Log "descargando $que en $carpeta"
+    try { Dsc-Lanzar $m.yt $a } catch { Dsc-Fallo "No se pudo arrancar yt-dlp: $($_.Exception.Message)"; return }
+    Dsc-Glitch 350; Dsc-Estado; $dscTimer.Start()
+}
+function Dsc-Actualizar {
+    if (Dsc-Ocupado) { return }
+    if ((Dsc-Faltan).Count) { Dsc-Instalar; return }
+    $m = Dsc-Motor
+    $d = $script:dsc; $d.Trabajo = 'actualizar'; $d.Error = $null; $d.Cancelado = $false; $d.Pct = 0.0; $d.Titulo = 'yt-dlp'; $d.Archivo = ''
+    $d.Got = -1; $d.Tot = -1; $d.Vel = -1; $d.Eta = -1
+    Dsc-Log 'buscando una versión nueva de yt-dlp...'
+    try { Dsc-Lanzar $m.yt @('-U') } catch { Dsc-Fallo "No se pudo arrancar yt-dlp: $($_.Exception.Message)"; return }
+    Dsc-Estado; $dscTimer.Start()
+}
+function Dsc-Fin-Proceso {
+    $d = $script:dsc
+    $code = -1; try { $code = $d.Proc.ExitCode } catch {}
+    try { $d.Proc.Dispose() } catch {}
+    $d.Proc = $null; $trabajo = $d.Trabajo; $d.Trabajo = $null
+    if ($trabajo -eq 'actualizar') {
+        if ($code -eq 0) { Dsc-Log 'motor al día.'; $d.Fase = 'listo' } else { Dsc-Log 'No se pudo actualizar yt-dlp (si lo instalaste con winget, actualízalo con winget).' 'rojo'; $d.Fase = 'error' }
+        Dsc-Estado; return
+    }
+    if ($d.Cancelado) {
+        # los trozos a medias (.part, .ytdl) que ha dejado esta descarga
+        try {
+            Get-ChildItem -LiteralPath $d.CarpetaUsada -File -ErrorAction Stop |
+                Where-Object { ($_.Name -like '*.part' -or $_.Name -like '*.ytdl' -or $_.Name -like '*.part-Frag*') -and $_.LastWriteTime -ge $d.Desde } |
+                Remove-Item -Force -ErrorAction SilentlyContinue
+        } catch {}
+        Dsc-Log 'descarga cancelada (trozos a medias borrados).' 'rojo'; $d.Fase = 'cancelado'; Dsc-Estado; return
+    }
+    if ($code -eq 0) {
+        $d.Fase = 'listo'; $d.Pct = 1.0
+        if ($d.Archivo -and (Test-Path -LiteralPath $d.Archivo)) {
+            $d.Ultimo = $d.Archivo
+            Dsc-Log "COMPLETADO: $(Split-Path -Leaf $d.Archivo)"
+        } else { Dsc-Log 'COMPLETADO (puede que ya estuviera descargado).' }
+        Dsc-Glitch 700
+        $nombre = $(if ($d.Titulo) { $d.Titulo } else { 'el vídeo' })
+        Dsc-Avisar-Panel "Descarga terminada: $nombre"
+    } else {
+        $d.Fase = 'error'
+        if (-not $d.Error) { Dsc-Log "yt-dlp ha terminado con un error (código $code)." 'rojo' }
+        Dsc-Glitch 400
+    }
+    Dsc-Estado
+}
+function Dsc-Fallo($texto) {
+    $d = $script:dsc; if (-not $d) { return }
+    Dsc-Log $texto 'rojo'
+    Dsc-Http-Cerrar
+    if ($d.Proc) { try { if (-not $d.Proc.HasExited) { & taskkill.exe /PID $d.Proc.Id /T /F 2>$null | Out-Null } } catch {}; $d.Proc = $null }
+    $d.Trabajo = $null; $d.Fase = 'error'; $d.TOut = $null; $d.TErr = $null
+    Dsc-Glitch 400; Dsc-Estado
+}
+# cancela lo que esté en marcha (también al cerrar el panel)
+function Dsc-Parar {
+    $d = $script:dsc; if (-not $d -or -not $d.Trabajo) { return }
+    if ($d.Trabajo -eq 'instalar') {
+        Dsc-Http-Cerrar
+        if ($d.ZipProc -and -not $d.ZipProc.HasExited) { try { $d.ZipProc.Kill() } catch {} }
+        if ($d.Tmp) { Remove-Item $d.Tmp -Force -ErrorAction SilentlyContinue }
+        $d.Trabajo = $null; $d.Fase = 'cancelado'; Dsc-Log 'instalación cancelada.' 'rojo'; Dsc-Estado; return
+    }
+    $d.Cancelado = $true
+    if ($d.Proc) { try { if (-not $d.Proc.HasExited) { & taskkill.exe /PID $d.Proc.Id /T /F 2>$null | Out-Null } } catch {} }
+}
+
+function Dsc-Tick {
+    $d = $script:dsc; if (-not $d) { $dscTimer.Stop(); return }
+    if ($d.Trabajo -eq 'instalar') { Dsc-Tick-Instalar }
+    elseif ($d.Trabajo -and $d.Proc) { if (Dsc-Leer) { Dsc-Fin-Proceso } }
+    $ahora = [Environment]::TickCount
+    $vivo = $script:vDsc -and -not $script:vDsc.IsDisposed -and $script:vDsc.Visible
+    if ($vivo) {
+        if ($ahora -lt $d.GlitchHasta -or $d.GlitchAntes) { $script:vDsc.Invalidate((New-Object System.Drawing.Rectangle(0, 0, $script:vDsc.Width, [int](46 * $script:K)))) }
+        $d.GlitchAntes = ($ahora -lt $d.GlitchHasta)
+        if ($d.Trabajo) { Dsc-Invalidar-Barra }
+    }
+    if (-not $d.Trabajo -and $ahora -ge $d.GlitchHasta -and -not $d.GlitchAntes) { $dscTimer.Stop() }
+}
+
+# ---------- la ventana ----------
+function Dsc-Invalidar-Barra { if ($script:dscBarra -and -not $script:dscBarra.IsDisposed) { $script:dscBarra.Invalidate() } }
+function Dsc-Boton($texto, $x, $y, $w, $h, $accion, $tam = 9) {
+    $b = New-Object System.Windows.Forms.Button; $b.Text = $texto; $b.FlatStyle = 'Flat'; $b.Tag = $accion; $b.TabStop = $false
+    $b.BackColor = [System.Drawing.Color]::Black; $b.ForeColor = [System.Drawing.Color]::White
+    $b.FlatAppearance.BorderColor = (C 255 0 0); $b.FlatAppearance.BorderSize = 1
+    $b.FlatAppearance.MouseOverBackColor = (C 45 0 0); $b.FlatAppearance.MouseDownBackColor = (C 255 0 0)
+    $b.Font = Fnt('Arial', $tam, [System.Drawing.FontStyle]::Bold); $b.UseMnemonic = $false
+    $b.Location = New-Object System.Drawing.Point($x, $y); $b.Size = New-Object System.Drawing.Size($w, $h)
+    $b.Add_Click({ & $this.Tag })
+    return $b
+}
+# botón elegido = relleno rojo y letra negra (como el botón pulsado de c00lgui)
+# apagado = no cuenta ahora (la calidad en modo audio): gris, pero se puede pulsar igual
+# (no se usa Enabled = $false: WinForms deja los botones planos desactivados sin texto)
+function Dsc-Marcar($b, $si, $apagado = $false) {
+    if ($apagado) {
+        $b.BackColor = $(if ($si) { (C 60 0 0) } else { [System.Drawing.Color]::Black }); $b.ForeColor = (C 95 95 95)
+        $b.FlatAppearance.BorderColor = (C 90 0 0); $b.FlatAppearance.MouseOverBackColor = $b.BackColor; return
+    }
+    $b.FlatAppearance.BorderColor = (C 255 0 0)
+    if ($si) { $b.BackColor = (C 255 0 0); $b.ForeColor = [System.Drawing.Color]::Black; $b.FlatAppearance.MouseOverBackColor = (C 255 0 0) }
+    else { $b.BackColor = [System.Drawing.Color]::Black; $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.MouseOverBackColor = (C 45 0 0) }
+}
+function Dsc-Estado {
+    if (-not $script:vDsc -or $script:vDsc.IsDisposed) { return }
+    $d = $script:dsc
+    Dsc-Marcar $script:dscBtnVideo ($script:aj.DscModo -ne 'audio')
+    Dsc-Marcar $script:dscBtnAudio ($script:aj.DscModo -eq 'audio')
+    foreach ($b in $script:dscBtnCal) { Dsc-Marcar $b ($b.Text -eq (Dsc-Texto-Calidad $script:aj.DscCalidad)) ($script:aj.DscModo -eq 'audio') }
+    $script:dscCarpeta.Text = '  ' + (Dsc-Carpeta)
+    $faltan = Dsc-Faltan
+    $m = Dsc-Motor
+    $sinYt = -not $m.yt; $d.SinYt = $sinYt
+    $g = $script:dscBtnGo
+    if ($d.Trabajo -eq 'bajar') { $g.Text = 'CANCELAR' }
+    elseif ($d.Trabajo -eq 'instalar') { $g.Text = 'CANCELAR INSTALACIÓN' }
+    elseif ($d.Trabajo) { $g.Text = 'ACTUALIZANDO...' }
+    elseif ($sinYt) { $mb = 0; foreach ($p in $faltan) { $mb += $p.Mb }; $g.Text = "INSTALAR MOTOR (~$mb MB)" }
+    else { $g.Text = 'DESCARGAR' }
+    $script:dscBtnMotor.Text = $(if ($faltan.Count) { 'COMPLETAR MOTOR' } else { 'ACTUALIZAR MOTOR' })
+    Dsc-Marcar $script:dscBtnMotor $false ([bool]$d.Trabajo)
+    # línea del motor (abajo)
+    $ver = ''
+    if ($m.yt) { try { $ver = ' ' + [System.Diagnostics.FileVersionInfo]::GetVersionInfo($m.yt).FileVersion } catch {} }
+    $d.Motor = "motor:  yt-dlp $(if ($m.yt) { '✓' + $ver } else { '✗' })   ·   ffmpeg $(if ($m.ff) { '✓' } else { '✗' })   ·   deno $(if ($m.de) { '✓' } else { '✗' })"
+    $script:vDsc.Invalidate(); Dsc-Invalidar-Barra
+}
+function Dsc-Texto-Calidad($c) { switch ($c) { '1080' { '1080p' } '720' { '720p' } '480' { '480p' } default { 'MÁX' } } }
+function Dsc-Elegir-Carpeta {
+    $fb = New-Object System.Windows.Forms.FolderBrowserDialog
+    $fb.Description = 'Carpeta donde se guardan las descargas'; $fb.SelectedPath = (Dsc-Carpeta)
+    if ($fb.ShowDialog($script:vDsc) -eq 'OK') { $script:aj.DscCarpeta = $fb.SelectedPath; Guardar-Ajustes; Dsc-Log "carpeta: $($fb.SelectedPath)" 'gris' }
+    $fb.Dispose(); Dsc-Estado
+}
+function Dsc-Abrir-Carpeta {
+    $u = $script:dsc.Ultimo
+    if ($u -and (Test-Path -LiteralPath $u)) { Start-Process explorer.exe -ArgumentList "/select,`"$u`"" }
+    else { Start-Process explorer.exe -ArgumentList "`"$(Dsc-Carpeta)`"" }
+}
+function Dsc-Pegar {
+    try { $t = [System.Windows.Forms.Clipboard]::GetText().Trim() } catch { $t = '' }
+    if ($t -match '^https?://\S+$') { $script:dscUrl.Text = $t; Dsc-Log 'enlace pegado.' 'gris' } else { Dsc-Log 'En el portapapeles no hay ningún enlace.' 'rojo' }
+}
+function Dsc-Go {
+    $d = $script:dsc
+    if ($d.Trabajo -in @('bajar', 'instalar')) { Dsc-Parar; return }
+    if (-not (Dsc-Motor).yt) { Dsc-Instalar } else { Dsc-Descargar }
+}
+
+function Mostrar-Descargador {
+    if (-not $script:dsc) { $script:dsc = @{ Trabajo = $null; Fase = ''; Pct = 0.0; Got = -1; Tot = -1; Vel = -1; Eta = -1; Titulo = ''; Ultimo = ''; GlitchHasta = 0; GlitchAntes = $false; Motor = '' } }
+    if ($script:vDsc -and -not $script:vDsc.IsDisposed) {
+        $script:vDsc.Show(); $script:vDsc.Activate(); Dsc-Estado; Dsc-Glitch 400; return
+    }
+    $f = New-Object System.Windows.Forms.Form
+    $f.Text = 'c00lgui video downl0ader'; $f.FormBorderStyle = 'None'; $f.ShowInTaskbar = $false; $f.StartPosition = 'Manual'
+    $f.BackColor = [System.Drawing.Color]::Black; $f.ForeColor = [System.Drawing.Color]::White; $f.Font = Fnt('Arial', 9)
+    $f.Owner = $form; $f.TopMost = $script:aj.Encima; $f.KeyPreview = $true
+    $f.ClientSize = New-Object System.Drawing.Size($DscW, $DscH)
+    $f.GetType().GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'Instance,NonPublic').SetValue($f, $true, $null)
+
+    $cerrar = Dsc-Boton 'X' ($DscW - 40) 10 28 28 { $script:vDsc.Hide() } 10; $cerrar.ForeColor = (C 255 0 0)
+
+    # URL: caja negra con borde rojo
+    $marco = New-Object System.Windows.Forms.Panel; $marco.BackColor = (C 255 0 0)
+    $marco.Location = New-Object System.Drawing.Point(84, 56); $marco.Size = New-Object System.Drawing.Size(374, 30)
+    $dentro = New-Object System.Windows.Forms.Panel; $dentro.BackColor = [System.Drawing.Color]::Black
+    $dentro.Location = New-Object System.Drawing.Point(1, 1); $dentro.Size = New-Object System.Drawing.Size(372, 28)
+    $url = New-Object System.Windows.Forms.TextBox; $url.BorderStyle = 'None'; $url.BackColor = [System.Drawing.Color]::Black; $url.ForeColor = [System.Drawing.Color]::White
+    $url.Font = Fnt('Consolas', 10); $url.Location = New-Object System.Drawing.Point(7, 6); $url.Size = New-Object System.Drawing.Size(360, 18)
+    $url.AllowDrop = $true
+    $url.Add_DragEnter({ if ($_.Data.GetDataPresent([System.Windows.Forms.DataFormats]::Text)) { $_.Effect = 'Copy' } })
+    $url.Add_DragDrop({ $script:dscUrl.Text = ([string]$_.Data.GetData([System.Windows.Forms.DataFormats]::Text)).Trim() })
+    $url.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $_.SuppressKeyPress = $true; Dsc-Go } })
+    $dentro.Controls.Add($url); $marco.Controls.Add($dentro)
+    $script:dscUrl = $url
+    $pegar = Dsc-Boton 'PEGAR' 464 56 80 30 { Dsc-Pegar }
+
+    # modo y calidad
+    $script:dscBtnVideo = Dsc-Boton 'VÍDEO  MP4' 84 96 130 28 { $script:aj.DscModo = 'video'; Guardar-Ajustes; Dsc-Estado }
+    $script:dscBtnAudio = Dsc-Boton 'SOLO AUDIO  MP3' 220 96 150 28 { $script:aj.DscModo = 'audio'; Guardar-Ajustes; Dsc-Estado }
+    $script:dscBtnCal = @()
+    $xc = 84
+    foreach ($c in @('max', '1080', '720', '480')) {
+        $b = Dsc-Boton (Dsc-Texto-Calidad $c) $xc 132 64 28 ([scriptblock]::Create("`$script:aj.DscCalidad = '$c'; Guardar-Ajustes; Dsc-Estado"))
+        $script:dscBtnCal += $b; $xc += 70
+    }
+
+    # carpeta
+    $car = New-Object System.Windows.Forms.Label; $car.AutoSize = $false; $car.AutoEllipsis = $true; $car.TextAlign = 'MiddleLeft'
+    $car.BackColor = [System.Drawing.Color]::Black; $car.ForeColor = (C 200 200 200); $car.BorderStyle = 'FixedSingle'; $car.Font = Fnt('Consolas', 9)
+    $car.Location = New-Object System.Drawing.Point(84, 168); $car.Size = New-Object System.Drawing.Size(282, 28)
+    $script:dscCarpeta = $car
+    $bCar = Dsc-Boton 'CAMBIAR' 372 168 84 28 { Dsc-Elegir-Carpeta }
+    $bAbr = Dsc-Boton 'ABRIR' 462 168 82 28 { Dsc-Abrir-Carpeta }
+
+    # el botón grande
+    $script:dscBtnGo = Dsc-Boton 'DESCARGAR' 16 208 528 44 { Dsc-Go } 14
+    $script:dscBtnGo.Font = Fnt('Arial Black', 14)
+
+    # barra de progreso (dibujada)
+    $barra = New-Object System.Windows.Forms.PictureBox; $barra.BackColor = [System.Drawing.Color]::Black
+    $barra.Location = New-Object System.Drawing.Point(16, 262); $barra.Size = New-Object System.Drawing.Size(528, 62)
+    $barra.Add_Paint({ Dsc-Pintar-Barra $_.Graphics })
+    $script:dscBarra = $barra
+
+    # consola
+    $mlog = New-Object System.Windows.Forms.Panel; $mlog.BackColor = (C 120 0 0)
+    $mlog.Location = New-Object System.Drawing.Point(16, 332); $mlog.Size = New-Object System.Drawing.Size(528, 92)
+    $rt = New-Object System.Windows.Forms.RichTextBox; $rt.ReadOnly = $true; $rt.BorderStyle = 'None'; $rt.DetectUrls = $false
+    $rt.BackColor = (C 8 0 0); $rt.ForeColor = (C 235 235 235); $rt.Font = Fnt('Consolas', 8.5); $rt.ScrollBars = 'Vertical'; $rt.TabStop = $false
+    $rt.Location = New-Object System.Drawing.Point(1, 1); $rt.Size = New-Object System.Drawing.Size(526, 90)
+    $mlog.Controls.Add($rt); $script:dscLog = $rt
+
+    $script:dscBtnMotor = Dsc-Boton 'ACTUALIZAR MOTOR' 394 434 150 26 { Dsc-Actualizar } 8
+
+    $f.Controls.AddRange(@($cerrar, $marco, $pegar, $script:dscBtnVideo, $script:dscBtnAudio) + $script:dscBtnCal + @($car, $bCar, $bAbr, $script:dscBtnGo, $barra, $mlog, $script:dscBtnMotor))
+
+    # dibujo de la ventana: borde rojo, título con glitch y etiquetas
+    $f.Add_Paint({ Dsc-Pintar-Ventana $_.Graphics })
+    # se arrastra desde cualquier hueco de la ventana
+    $f.Add_MouseDown({ if ($_.Button -eq 'Left') { $script:dscArrastre = @($_.X, $_.Y) } })
+    $f.Add_MouseMove({ if ($script:dscArrastre -and $_.Button -eq 'Left') { $script:vDsc.Left += $_.X - $script:dscArrastre[0]; $script:vDsc.Top += $_.Y - $script:dscArrastre[1] } })
+    $f.Add_MouseUp({ $script:dscArrastre = $null })
+    $f.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $script:vDsc.Hide() } })
+    # cerrar = esconder: la descarga sigue y al volver a abrirla se ve cómo va
+    $f.Add_FormClosing({ if ($_.CloseReason -eq 'UserClosing') { $_.Cancel = $true; $script:vDsc.Hide() } })
+
+    Escalar $f
+    # al lado del panel, donde quepa
+    $wa = [System.Windows.Forms.Screen]::FromControl($form).WorkingArea
+    $x = if ($form.Right + $f.Width + 8 -le $wa.Right) { $form.Right + 8 } else { [Math]::Max($wa.Left, $form.Left - $f.Width - 8) }
+    $f.Location = New-Object System.Drawing.Point($x, [Math]::Max($wa.Top, [Math]::Min($form.Top, $wa.Bottom - $f.Height)))
+    $script:vDsc = $f
+    $f.Show()
+
+    Dsc-Log 'c00lgui video downl0ader v1' 'rojo'
+    Dsc-Log 'team c00lkidd join today!' 'oscuro'
+    Dsc-Estado
+    Dsc-Log $script:dsc.Motor 'gris'
+    $faltan = Dsc-Faltan
+    if ($faltan.Count) {
+        $mb = 0; foreach ($p in $faltan) { $mb += $p.Mb }
+        $boton = $(if ($script:dsc.SinYt) { 'INSTALAR MOTOR' } else { 'COMPLETAR MOTOR' })
+        Dsc-Log ("Falta parte del motor ({0}). Pulsa {1}: se descarga de GitHub (~{2} MB) y se comprueba su huella." -f (($faltan | ForEach-Object { $_.Nombre }) -join ', '), $boton, $mb)
+    } else { Dsc-Log 'Pega un enlace de YouTube (o de otra web) y dale a DESCARGAR.' }
+    # si hay un enlace copiado, se pone solo
+    try { $t = [System.Windows.Forms.Clipboard]::GetText().Trim(); if ($t -match '^https?://\S+$') { $url.Text = $t; Dsc-Log 'enlace del portapapeles puesto.' 'gris' } } catch {}
+    Dsc-Glitch 600
+}
+
+function Dsc-Pintar-Ventana($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $rojo = (C 255 0 0)
+    $pen = New-Object System.Drawing.Pen($rojo, 2); $g.DrawRectangle($pen, 1, 1, $DscW - 2, $DscH - 2); $pen.Dispose()
+    $pen = New-Object System.Drawing.Pen((C 90 0 0), 1); $g.DrawLine($pen, 12, 46, $DscW - 12, 46); $g.DrawLine($pen, 12, 428, $DscW - 12, 428); $pen.Dispose()
+    # título: c00lgui con glitch (letras que cambian y capas rojas desplazadas)
+    $d = $script:dsc
+    $txt = 'c00lgui'; $dx = 0
+    if ($d -and [Environment]::TickCount -lt $d.GlitchHasta) {
+        $ch = $txt.ToCharArray(); $raras = '#@$%01!?/\'
+        for ($i = 0; $i -lt $ch.Length; $i++) { if ($Rnd.Next(4) -eq 0) { $ch[$i] = $raras[$Rnd.Next($raras.Length)] } }
+        $txt = -join $ch; $dx = $Rnd.Next(-3, 4)
+    }
+    $ft = FntP('Arial Black', 20)
+    $sombra = New-Object System.Drawing.SolidBrush((C 90 0 0)); $br = New-Object System.Drawing.SolidBrush($rojo)
+    $g.DrawString($txt, $ft, $sombra, 14 + 2 + $dx, 7 + 2)
+    $g.DrawString($txt, $ft, $br, 14 + $dx, 7)
+    $wt = $g.MeasureString('c00lgui', $ft).Width
+    $fs = FntP('Arial', 8, [System.Drawing.FontStyle]::Bold)
+    $os = New-Object System.Drawing.SolidBrush((C 140 0 0))
+    $g.DrawString('video downl0ader', $fs, $os, 14 + $wt, 23)
+    # etiquetas de cada fila
+    $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold)
+    foreach ($e in @(@('URL >', 63), @('MODO', 102), @('CALIDAD', 138), @('CARPETA', 174))) { $g.DrawString($e[0], $fe, $br, 14, $e[1]) }
+    $gris = New-Object System.Drawing.SolidBrush((C 110 110 110))
+    $fp = FntP('Arial', 7.5)
+    $nota = if ($script:aj.DscModo -eq 'audio') { 'audio: siempre la mejor' } else { 'MÁX puede ser 4K (pesa más)' }
+    $g.DrawString($nota, $fp, $gris, 368, 139)
+    if ($d) { $g.DrawString([string]$d.Motor, $fp, $gris, 14, 439) }
+    foreach ($o in @($ft, $fs, $fe, $fp, $sombra, $br, $os, $gris)) { $o.Dispose() }
+}
+function Dsc-Pintar-Barra($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $d = $script:dsc; if (-not $d) { return }
+    $w = 528
+    # qué está pasando
+    # procesando = ya está todo bajado y ffmpeg une o convierte (no hay porcentaje)
+    $ultima = $d.Audio -or -not $d.ConFf -or $d.Parte -ge 2
+    $procesando = ($d.Trabajo -eq 'bajar') -and $d.Pct -ge 1.0 -and -not $d.Archivo -and $d.Got -ge 0 -and $ultima
+    $estado = 'LISTO'
+    switch ($d.Trabajo) {
+        'instalar' {
+            $que = switch ($d.Paso) { 'sumas' { 'PIDIENDO HUELLA' } 'bajar' { 'DESCARGANDO' } 'huella' { 'COMPROBANDO HUELLA' } 'zip' { 'DESCOMPRIMIENDO' } default { '' } }
+            $estado = "INSTALANDO MOTOR  $($d.IPieza)/$($d.NPiezas)  ·  $($d.Pz.Nombre.ToUpper())  ·  $que"
+        }
+        'bajar' {
+            if ($procesando) {
+                $estado = $(if ($d.Audio) { 'CONVIRTIENDO A MP3...' } elseif ($d.ConFf) { 'UNIENDO VÍDEO Y AUDIO...' } else { 'TERMINANDO...' })
+            } elseif ($d.Got -lt 0) { $estado = 'CONECTANDO...' }
+            else {
+                $pieza = if ($d.Audio) { 'AUDIO' } elseif ($d.ConFf) { @('VÍDEO', 'AUDIO')[[Math]::Min(1, $d.Parte - 1)] } else { 'VÍDEO' }
+                $estado = "DESCARGANDO $pieza"
+            }
+        }
+        'actualizar' { $estado = 'ACTUALIZANDO MOTOR...' }
+        default {
+            $estado = switch ($d.Fase) { 'listo' { 'COMPLETADO' } 'error' { 'ERROR' } 'cancelado' { 'CANCELADO' } default { $(if ($d.SinYt) { 'MOTOR NO INSTALADO' } else { 'LISTO' }) } }
+        }
+    }
+    $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold)
+    $rojo = New-Object System.Drawing.SolidBrush((C 255 0 0))
+    $g.DrawString($estado, $fe, $rojo, 0, 0)
+    # la barra
+    $y = 18; $h = 22
+    $g.FillRectangle([System.Drawing.Brushes]::Black, 0, $y, $w, $h)
+    $pct = [Math]::Max(0.0, [Math]::Min(1.0, [double]$d.Pct))
+    $ocupada = ($d.Trabajo -in @('bajar', 'actualizar')) -and ($d.Got -lt 0 -or $procesando)
+    if ($ocupada -and -not $script:aj.Epilepsia) {
+        # sin porcentaje (conectando, uniendo, convirtiendo): rayas rojas que avanzan despacio
+        $g.SetClip((New-Object System.Drawing.RectangleF(0, $y, $w, $h)))
+        $desp = ([Environment]::TickCount / 40) % 24
+        $raya = New-Object System.Drawing.SolidBrush((C 120 0 0))
+        for ($x = -24; $x -lt $w + 24; $x += 24) {
+            $pts = [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF(($x + $desp), $y)), (New-Object System.Drawing.PointF(($x + $desp + 12), $y)),
+                (New-Object System.Drawing.PointF(($x + $desp + 12 - $h), ($y + $h))), (New-Object System.Drawing.PointF(($x + $desp - $h), ($y + $h))))
+            $g.FillPolygon($raya, $pts)
+        }
+        $raya.Dispose(); $g.ResetClip()
+    } elseif ($pct -gt 0) {
+        $ancho = [float]($w * $pct)
+        $deg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF(0, $y, [Math]::Max(1.0, $ancho), $h)), (C 110 0 0), (C 255 20 20), [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal)
+        $g.FillRectangle($deg, [float]0, [float]$y, $ancho, [float]$h); $deg.Dispose()
+    }
+    $pen = New-Object System.Drawing.Pen((C 255 0 0), 1); $g.DrawRectangle($pen, 0, $y, $w - 1, $h); $pen.Dispose()
+    # porcentaje en el centro
+    $fb = FntP('Arial Black', 10)
+    $tp = if ($d.Trabajo -and -not $ocupada) { '{0:0}%' -f ($pct * 100) } elseif ($d.Fase -eq 'listo' -and -not $d.Trabajo) { '100%' } else { '' }
+    if ($tp) {
+        $sz = $g.MeasureString($tp, $fb)
+        $g.DrawString($tp, $fb, [System.Drawing.Brushes]::Black, ($w - $sz.Width) / 2 + 1, $y + ($h - $sz.Height) / 2 + 1)
+        $g.DrawString($tp, $fb, [System.Drawing.Brushes]::White, ($w - $sz.Width) / 2, $y + ($h - $sz.Height) / 2)
+    }
+    # debajo: título a la izquierda, velocidad / tiempo / tamaño a la derecha
+    $fp = FntP('Consolas', 8.5)
+    $datos = @()
+    if ($d.Trabajo -and $d.Vel -gt 0) { $datos += ((Dsc-Tam $d.Vel) + '/s') }
+    if ($d.Trabajo -and $d.Eta -ge 0) { $datos += ('faltan ' + (Dsc-Reloj $d.Eta)) }
+    if ($d.Tot -gt 0) { $datos += ('{0} / {1}' -f (Dsc-Tam ([Math]::Max(0, $d.Got))), (Dsc-Tam $d.Tot)) }
+    $der = $datos -join '  ·  '
+    $wd = $g.MeasureString($der, $fp).Width
+    $gris = New-Object System.Drawing.SolidBrush((C 200 200 200))
+    $g.DrawString($der, $fp, $gris, $w - $wd, $y + $h + 4)
+    $abajo = [string]$d.Titulo; $colAbajo = [System.Drawing.Brushes]::White
+    if (-not $d.Trabajo -and $d.Fase -eq 'error' -and $d.Error) { $abajo = [string]$d.Error; $colAbajo = $rojo }
+    if ($abajo) {
+        $fmt = New-Object System.Drawing.StringFormat; $fmt.Trimming = 'EllipsisCharacter'; $fmt.FormatFlags = 'NoWrap'
+        $g.DrawString($abajo, $fp, $colAbajo, (New-Object System.Drawing.RectangleF(0, ($y + $h + 4), [Math]::Max(40, $w - $wd - 14), 16)), $fmt)
+        $fmt.Dispose()
+    }
+    foreach ($o in @($fe, $rojo, $fb, $fp, $gris)) { $o.Dispose() }
+}
+
 # ================= GUÍA DEL PANDA =================
 # La primera vez que abres el panel, el panda rojo de JOSEPABLINI CORPORATION te da la bienvenida y te enseña lo básico.
 # Se vuelve a ver desde Ajustes → Guía del panda. Al terminarla (o saltarla) se apunta en ajustes.txt (Guia = si).
@@ -15587,6 +16296,9 @@ function Mostrar-Ajustes {
     # la guía del panda rojo (la que sale la primera vez)
     $bGu = Ventana-Boton 'Guía del panda' 16 ($script:ajY + 2) 298 { $script:vAj.Close(); Abrir-Guia } $GuiaNaranja
     $bGu.ForeColor = [System.Drawing.Color]::White; $f.Controls.Add($bGu); $script:ajY += 38
+    # el descargador de vídeos (también tiene su botón en el panel)
+    $bDs = Ventana-Boton 'Descargador de vídeos' 16 ($script:ajY + 2) 298 { $script:vAj.Close(); Mostrar-Descargador } (C 150 0 0)
+    $bDs.ForeColor = [System.Drawing.Color]::White; $bDs.FlatAppearance.BorderColor = (C 255 0 0); $f.Controls.Add($bDs); $script:ajY += 38
     # skins archivadas: no salen en el menú Skins; solo se ponen desde aquí
     $bAr = Ventana-Boton "Skins archivadas ($(@($script:archivadas).Count))..." 16 ($script:ajY + 2) 298 { Mostrar-Archivadas } (C 70 70 90)
     $f.Controls.Add($bAr); $script:ajY += 38
@@ -17149,6 +17861,8 @@ if ($script:aj.Posicion -and $script:aj.X -ne '' -and $script:aj.Y -ne '') {
     if ([System.Windows.Forms.Screen]::AllScreens | Where-Object { $_.WorkingArea.Contains($pt) }) { $form.StartPosition = 'Manual'; $form.Location = $pt }
 }
 $form.Add_FormClosing({ if ($form.WindowState -eq 'Normal') { $script:aj.X = $form.Left; $script:aj.Y = $form.Top }; Guardar-Ajustes })
+# si se cierra el panel con una descarga a medias, se corta (si no, yt-dlp seguiría solo y sin ventana)
+$form.Add_FormClosing({ try { Dsc-Parar } catch {} })
 # ================= AVISO DE EPILEPSIA (sale cada vez que se abre el panel) =================
 # Fondo negro con la imagen skins\logo\aviso.jpg muy oscurecida, el aviso en letras grandes y dos botones.
 # Mientras está, el panel cuenta como "ocupado" (no habla ni cambia de skin). Al cerrarlo sigue el arranque normal.

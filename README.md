@@ -1,4 +1,4 @@
-<h1 align="center">c00lgui v7.4</h1>
+<h1 align="center">c00lgui v7.5</h1>
 <p align="center"><b>panel lanzador con skins de asistentes</b></p>
 
 <p align="center">
@@ -8,6 +8,13 @@
 <p align="center">
 Panel para Windows que abre YouTube, las apps de Office y otros programas con un clic.<br>
 Cada skin es un personaje con su escena, su música, su intro y sus manías.
+</p>
+
+<h3 align="center">✦ lo nuevo de la v7.5 ✦</h3>
+
+<p align="center">
+  <img src="imagenes/descargador.png" width="560" alt="descargador de vídeos de c00lgui"><br>
+  <b>c00lgui video downl0ader</b> · baja vídeos y música sin salir del panel
 </p>
 
 <h3 align="center">✦ lo nuevo de la v7.4 ✦</h3>
@@ -41,6 +48,19 @@ Cada skin es un personaje con su escena, su música, su intro y sus manías.
     <td align="center" colspan="2"><b>TETRA</b> · en llamada contigo en Pandacord (YonKaGor)</td>
   </tr>
 </table>
+
+---
+
+## Notas del parche – v7.5
+
+**Novedad: descargador de vídeos** (botón **Descargar vídeos**, justo después de YouTube, o **Ajustes → Descargador de vídeos**)
+- Su propia ventana con el estilo de **c00lgui**: negro, bordes rojos, título con glitch y una consola que va contando lo que pasa.
+- Pega un enlace de **YouTube** (o de cientos de webs más) y elige **VÍDEO MP4** (calidad **MÁX**, 1080p, 720p o 480p) o **SOLO AUDIO MP3**. Si tienes un enlace copiado, se pone solo; también puedes arrastrarlo o pulsar Enter.
+- Barra de progreso con porcentaje, velocidad, tiempo que falta y tamaño. Se guarda en **Descargas** (o en la carpeta que elijas) y **ABRIR** te enseña el archivo.
+- Puedes cerrar la ventana y seguir con lo tuyo: la descarga continúa y **tu asistente te avisa cuando termina**.
+- **Se instala solo:** la primera vez, el botón **INSTALAR MOTOR** baja de GitHub lo que hace falta (yt-dlp, ffmpeg y deno, unos 150 MB) y **comprueba que son los archivos oficiales** antes de usarlos. **ACTUALIZAR MOTOR** lo pone al día si YouTube empieza a fallar.
+- Si algo falla, te lo explica en español (vídeo privado, que no existe, sin conexión...). Si cancelas, se borran los trozos a medias.
+- Los vídeos que piden iniciar sesión (por ejemplo, con restricción de edad) no se pueden bajar.
 
 ---
 
@@ -432,11 +452,12 @@ Cada skin opina de las demás (menos **Ellie** y **Silix y Pendeja**: a propósi
 
 Si Windows muestra un aviso de seguridad, pulsa **Más información → Ejecutar de todas formas**.
 
-No hace falta instalar nada: funciona con PowerShell, que ya viene con Windows 10 y 11.
+No hace falta instalar nada: funciona con PowerShell, que ya viene con Windows 10 y 11. (El descargador de vídeos baja su motor él solo la primera vez que lo usas.)
 
 ## Cómo se usa
 
 - **Botones:** abren la app. Si una app de Office no está instalada, se abre su versión web. En la página 2 también hay enlaces a **GitHub** y **Wikipedia**.
+- **Descargar vídeos:** abre el descargador (vídeo MP4 o audio MP3). La primera vez, pulsa **INSTALAR MOTOR**.
 - **`<` y `>`:** cambian de página.
 - **Skins:** elige otra skin. Se recuerda para la próxima vez. Las skins están agrupadas según de dónde viene cada personaje (**YouTube**, **Roblox**, **Videojuegos**, **Anime** y **Amigos**); debajo del nombre sale su creador o su juego. Con **`<`** y **`>`** pasas de un grupo a otro. Las skins archivadas (Zodiac, Dune, Kevin, Tetra y Averi) se ponen desde **Ajustes → Skins archivadas**.
 - **Mover la ventana:** arrástrala desde el título.
@@ -480,7 +501,7 @@ No hace falta instalar nada: funciona con PowerShell, que ya viene con Windows 1
 
 El botón **Ajustes** abre una ventanita para: activar o quitar el sonido y su volumen, las discusiones con invitados, las intros, el **modo seguro para epilepsia** (sin destellos ni temblores), cuántas frases dicen solos, el tamaño del panel, la opacidad, tenerlo siempre encima, recordar dónde lo dejaste y abrirlo al encender el ordenador. Se guarda en `ajustes.txt`.
 
-Abajo tiene los botones **Editar botones**, **Tutorial**, **Guía del panda** y **Skins archivadas** (para ponerte una skin archivada, archivar otra o devolverla al menú).
+Abajo tiene los botones **Editar botones**, **Tutorial**, **Guía del panda**, **Descargador de vídeos** y **Skins archivadas** (para ponerte una skin archivada, archivar otra o devolverla al menú).
 
 **Textos largos:** si una frase no cabe en el bocadillo, al terminar de escribirse vuelve al principio y baja sola. También puedes moverla con la rueda del ratón.
 
@@ -489,7 +510,7 @@ Abajo tiene los botones **Editar botones**, **Tutorial**, **Guía del panda** y 
 Pulsa **Ajustes → Editar botones...** y se abre el editor:
 
 - **▲ Subir / ▼ Bajar:** cambian el orden (el de arriba es el primero del panel).
-- **+ Añadir:** crea un botón tuyo. Puede abrir una web (`roblox.com`), un programa (`notepad.exe` o búscalo con **Archivo...**), una carpeta (`%USERPROFILE%\Downloads` o **Carpeta...**) o cualquier enlace (`steam://`, `discord:`...). **Probar** lo abre para comprobarlo.
+- **+ Añadir:** crea un botón tuyo. Puede abrir una web (`roblox.com`), un programa (`notepad.exe` o búscalo con **Archivo...**), una carpeta (`%USERPROFILE%\Downloads` o **Carpeta...**) o cualquier enlace (`steam://`, `discord:`...). Con `c00lgui:descargador` el botón abre el descargador de vídeos. **Probar** lo abre para comprobarlo.
 - **Editar / Quitar:** cambian o borran el botón elegido (doble clic también edita).
 - **De serie:** vuelve a los botones de siempre.
 - **Guardar:** el panel se actualiza al momento.
