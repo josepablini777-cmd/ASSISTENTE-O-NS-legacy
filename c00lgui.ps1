@@ -1,4 +1,4 @@
-﻿# c00lgui v7.5 - panel lanzador con skins de asistentes
+﻿# c00lgui v7.6 - panel lanzador con skins de asistentes
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 # el panel mide su propio escalado de pantalla para que nada se corte
@@ -62,6 +62,8 @@ $script:aj = [ordered]@{
     KnightVictorias = 0   # victorias en el minijuego del Roaring Knight
     AngelaDia = 1   # día de Lobotomy Corporation en la skin de Angela (sube al completar la cuota de energía)
     DscCarpeta = ''; DscModo = 'video'; DscCalidad = 'max'   # descargador de vídeos: carpeta ('' = Descargas), MP4 o MP3, calidad
+    MusCarpeta = ''; MusVolumen = 70; MusAleatorio = $false; MusRepetir = 'todas'; MusUltCarpeta = ''; MusFundido = 6; MusIgualar = $true   # reproductor de música ('' = Música\c00lgui)
+    TalModo = 'comprimir'; TalTam = 10; TalGif = 'normal'   # taller de archivos: herramienta, MB al comprimir, calidad del GIF
 }
 function Cargar-Ajustes {
     if (-not (Test-Path $ArchivoAjustes)) { return }
@@ -94,6 +96,9 @@ $script:K = [float]($script:dpiBase * $script:aj.Tamano)
 $BotonesDeSerie = @(
     @{ Nombre = 'YouTube';       Abrir = 'https://www.youtube.com' }
     @{ Nombre = 'Descargar vídeos'; Abrir = 'c00lgui:descargador' }   # abre el descargador del panel (no es un programa)
+    @{ Nombre = 'Música';        Abrir = 'c00lgui:musica' }             # abre el reproductor de música del panel
+    @{ Nombre = 'Taller';        Abrir = 'c00lgui:taller' }             # abre el taller de archivos (comprimir, convertir, GIF, sin fondo)
+    @{ Nombre = 'Editor';        Abrir = 'c00lgui:editor' }             # abre el editor de vídeo del panel
     @{ Nombre = 'Word';          Abrir = 'winword.exe';  Web = 'https://www.office.com/launch/word' }
     @{ Nombre = 'Excel';         Abrir = 'excel.exe';    Web = 'https://www.office.com/launch/excel' }
     @{ Nombre = 'PowerPoint';    Abrir = 'powerpnt.exe'; Web = 'https://www.office.com/launch/powerpoint' }
@@ -194,7 +199,7 @@ $SxSerif = if (@((New-Object System.Drawing.Text.InstalledFontCollection).Famili
 $Skins = [ordered]@{
     # ================================================================ c00lgui
     'c00lgui' = @{
-        Estilo = 'hacker'; Titulo = 'c00lgui'; Sub = 'v7.5'; Alto = 312
+        Estilo = 'hacker'; Titulo = 'c00lgui'; Sub = 'v7.6'; Alto = 312
         Fondo = (C 0 0 0); Borde = (C 255 0 0); Sombra = (C 90 0 0)
         TituloColor = (C 255 0 0); SubColor = (C 140 0 0)
         BtnFondo = (C 0 0 0); BtnTexto = (C 255 255 255); BtnTextoHover = (C 255 40 40); BtnBorde = (C 255 0 0); BtnBordeAncho = 1
@@ -3476,7 +3481,7 @@ $TetoTrozos = @{ mira = @(1, 16, 31, 46, 61); risa = @(1, 16, 31) }
 $script:tetoMusica = $null; $script:tv = $null; $script:tetoImg = $null; $script:tetoClave = ''
 function Teto-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.42 * $script:aj.Volumen / 100.0)) }
 function Teto-Musica-On($desdeMs = -1) {
-    if (-not $script:aj.Sonido) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando) { return }
     if (-not $script:tetoMusica) {
         try { $mp = New-Object System.Windows.Media.MediaPlayer; $mp.Open([Uri](Ruta 'skins\teto\cancion.mp3')); $mp.Volume = (Teto-Volumen); $mp.Play(); $script:tetoMusica = $mp } catch { $script:tetoMusica = $null; return }
     }
@@ -3711,7 +3716,7 @@ function Tetra-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.5 * $script:
 # la canción sigue justo por donde iba el vídeo. $desdeMs = milisegundos de la instrumental donde empezar.
 $TetraDesfase = 4805; $TetraIntroDesde = 3800   # la intro empieza en el segundo 3,8 del vídeo (sin el aviso de epilepsia)
 function Tetra-Musica-On($desdeMs) {
-    if (-not $script:aj.Sonido -or $script:popMusica) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or $script:popMusica) { return }
     try {
         $mp = New-Object System.Windows.Media.MediaPlayer
         $mp.Open([Uri](Ruta 'skins\tetra\cancion.mp3')); $mp.Volume = (Tetra-Volumen)
@@ -4084,7 +4089,7 @@ $script:gr = $null; $script:grMusica = $null
 function Gran-Reset { if (-not $script:gr) { $script:gr = @{ Sujetos = 0; Exitos = 0; Tapa = 0; Fx = 0; FxCol = (C 32 208 44) } } }
 function Gran-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.7 * $script:aj.Volumen / 100.0)) }
 function Gran-Musica-On($desdeCero, $desdeMs = 0) {
-    if (-not $script:aj.Sonido) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando) { return }
     if ($script:grMusica -and -not $desdeCero) { return }
     Gran-Musica-Off
     try {
@@ -4185,7 +4190,7 @@ function Ky-Poner-Musica($nombre, $desdeMs) {
         $script:kyMusicaVieja = $script:kyMusica; $script:kyMusica = $null
     }
     $script:kyMusNom = $nombre
-    if (-not $script:aj.Sonido) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando) { return }
     try {
         $mp = New-Object System.Windows.Media.MediaPlayer
         $mp.Open([Uri](Ruta ('skins\kennyoung\musica\' + $nombre + '.mp3'))); $mp.Volume = 0.0
@@ -4778,7 +4783,7 @@ function Wg-Codigo($c) {
 }
 function Wg-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.5 * $script:aj.Volumen / 100.0)) }
 function Wg-Musica-On($desdeMs) {
-    if (-not $script:aj.Sonido -or $script:wgMusica) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or $script:wgMusica) { return }
     try {
         $mp = New-Object System.Windows.Media.MediaPlayer
         $mp.Open([Uri](Ruta 'skins\weathergirl\cancion.mp3')); $mp.Volume = (Wg-Volumen)
@@ -5349,7 +5354,7 @@ function Pr-Reset {
 function Pr-Mina-Activa { return ($script:pr -and [Environment]::TickCount -lt $script:pr.Mina) }
 function Pr-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.75 * $script:aj.Volumen / 100.0)) }
 function Pr-Musica-On {
-    if (-not $script:aj.Sonido -or $script:prMusica) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or $script:prMusica) { return }
     try {
         $mp = New-Object System.Windows.Media.MediaPlayer
         $mp.Open([Uri](Ruta 'skins\painter\cancion.mp3')); $mp.Volume = (Pr-Volumen); $mp.Play()
@@ -6208,7 +6213,7 @@ function Vv-Reset {
 }
 function Vv-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.6 * $script:aj.Volumen / 100.0)) }
 function Vv-Musica-On {
-    if (-not $script:aj.Sonido -or $script:vvMusica) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or $script:vvMusica) { return }
     try {
         $mp = New-Object System.Windows.Media.MediaPlayer
         $mp.Open([Uri](Ruta 'skins\velvet\creeps.mp3')); $mp.Volume = (Vv-Volumen); $mp.Play()
@@ -6431,7 +6436,7 @@ function Ag-Liberar { foreach ($im in @($script:agImgs.Values)) { if ($im) { $im
 function Ag-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.55 * $script:aj.Volumen / 100.0)) }
 # la canción que toca: la alarma si hay brecha; si no, la Neutral del nivel de Qliphoth (si ya suena, no la corta)
 function Ag-Musica-On {
-    if (-not $script:aj.Sonido -or -not $script:ag) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or -not $script:ag) { return }
     $e = $script:ag
     $pista = if ($e.Brecha -and $e.Trompeta -gt 0) { $AgCanciones.Aviso[[Math]::Min(3, $e.Trompeta)] } else { $AgCanciones.Neutral[[Math]::Min(10, [Math]::Max(0, $e.Nivel))] }
     if ($script:agMusica -and $script:agPista -eq $pista) { return }
@@ -6710,7 +6715,7 @@ function Mk-Reset {
 function Mk-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.6 * $script:aj.Volumen / 100.0)) }
 # pone la canción del nivel de emoción actual (si ya está sonando, no la corta)
 function Mk-Musica-On {
-    if (-not $script:aj.Sonido -or -not $script:mk) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or -not $script:mk) { return }
     $pista = $MkCanciones[[Math]::Min(5, [Math]::Max(0, $script:mk.Nivel))]
     if ($script:mkMusica -and $script:mkPista -eq $pista) { return }
     Mk-Musica-Off
@@ -6914,7 +6919,7 @@ function Tb-Reset {
 }
 function Tb-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.5 * $script:aj.Volumen / 100.0)) }
 function Tb-Musica-On($desde = -1) {
-    if (-not $script:aj.Sonido) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando) { return }
     if (-not $script:tbMusica) {
         try { $mp = New-Object System.Windows.Media.MediaPlayer; $mp.Open([Uri](Ruta 'skins\triplebaka\cancion.mp3')); $mp.Volume = (Tb-Volumen); $mp.Play(); $script:tbMusica = $mp } catch { $script:tbMusica = $null; return }
     }
@@ -7314,7 +7319,7 @@ function Ar-Reset {
 }
 function Ar-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.5 * $script:aj.Volumen / 100.0)) }
 function Ar-Musica-On {
-    if (-not $script:aj.Sonido -or -not $script:ar) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or -not $script:ar) { return }
     $pista = if ($script:ar.Show -gt 0) { 'skins\artful\showtime.mp3' } else { 'skins\artful\tema.mp3' }
     if ($script:arMusica -and $script:arPista -eq $pista) { return }
     Ar-Musica-Off
@@ -7516,7 +7521,7 @@ function Sh-Actores {
 }
 function Sh-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.45 * $script:aj.Volumen / 100.0)) }
 function Sh-Musica-On {
-    if (-not $script:aj.Sonido -or $script:shMusica) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or $script:shMusica) { return }
     try { $mp = New-Object System.Windows.Media.MediaPlayer; $mp.Open([Uri](Ruta 'skins\shedletsky\musica.mp3')); $mp.Volume = (Sh-Volumen); $mp.Play(); $script:shMusica = $mp } catch { $script:shMusica = $null }
 }
 function Sh-Musica-Off { if ($script:shMusica) { try { $script:shMusica.Stop(); $script:shMusica.Close() } catch {}; $script:shMusica = $null } }
@@ -8416,7 +8421,7 @@ function Vl-Icono($clave) {
 # su tema de jefa (Canto IX Boss 1 Battle Theme 2): suena si está skins\valencina\tema.mp3
 function Vl-Volumen { return [Math]::Max(0.0, [Math]::Min(1.0, 0.55 * $script:aj.Volumen / 100.0)) }
 function Vl-Musica-On {
-    if (-not $script:aj.Sonido -or $script:vlMusica -or $script:vlSinMusica) { return }
+    if (-not $script:aj.Sonido -or $script:musSonando -or $script:vlMusica -or $script:vlSinMusica) { return }
     $ruta = Ruta 'skins\valencina\tema.mp3'
     if (-not (Test-Path $ruta)) { $script:vlSinMusica = $true; return }
     try {
@@ -15075,9 +15080,16 @@ function Lanzar($item) {
         return
     }
     # botón especial: el descargador de vídeos del panel
-    if ($item.Abrir -eq 'c00lgui:descargador') {
-        Mostrar-Descargador
-        Decir 'Descargador de vídeos abierto. Pega un enlace y dale a DESCARGAR.'
+    # (si la skin tiene frase propia para ese botón en PorApp, dice esa; si no, una que explica qué hacer)
+    if ($item.Abrir -in @('c00lgui:descargador', 'c00lgui:musica', 'c00lgui:taller', 'c00lgui:editor')) {
+        $propia = Azar $k.PorApp[$item.Nombre]
+        switch ($item.Abrir) {
+            'c00lgui:descargador' { Mostrar-Descargador; $normal = 'Descargador de vídeos abierto. Pega un enlace y dale a DESCARGAR.' }
+            'c00lgui:musica' { Mostrar-Reproductor; $normal = $(if ($script:musSonando) { 'Ahí tienes el reproductor. Sigue sonando lo tuyo.' } else { 'Reproductor de música abierto. Elige una carpeta y dale al ▶.' }) }
+            'c00lgui:editor' { Mostrar-Editor; $normal = 'Editor abierto. Arrastra vídeos o audios y córtalos, únelos y ponles texto.' }
+            default { Mostrar-Taller; $normal = 'Taller abierto. Arrastra un vídeo, audio o imagen y elige qué hacer.' }
+        }
+        if (-not $propia) { Decir $normal } elseif ($k.Estilo -eq 'hacker') { Glitch 3 $propia } else { Decir $propia }
         return
     }
     $linea = Azar $k.PorApp[$item.Nombre]
@@ -15363,6 +15375,92 @@ function Efecto-Entrada($prev) {
     }
 }
 
+# ================= COLOR SEGÚN EL PERSONAJE (descargador y reproductor) =================
+# Las dos ventanas usan el color de la skin en vez del rojo fijo:
+#   TC n  = el acento a n/255 de brillo (TC 255 = acento puro; TC 8 = casi negro). En c00lgui es el rojo de siempre.
+#   TCL n = el acento aclarado hacia blanco. $script:tcTxt = letra encima del acento (negra o blanca).
+# El acento es el color más vivo de la skin (Acento, Borde, botones, barra, fondo...); si es toda gris, rojo.
+# Construir-UI llama a Tema-Recolorear: las ventanas ya abiertas cambian de color solas al cambiar de skin.
+$script:tcA = $null; $script:tcTxt = [System.Drawing.Color]::Black
+function Tema-Acento {
+    $k = $null; try { $k = $Skins[$script:skinNombre] } catch {}
+    $mejor = $null; $pm = 0.25
+    if ($k) {
+        $pesos = [ordered]@{ Acento = 1.3; Borde = 1.2; BtnBorde = 1.1; Barra2 = 1.0; BtnPress = 1.0; BtnHover = 1.0; BarraBtnTexto = 1.0; Barra1 = 0.9; BtnFondo = 0.9; Fondo = 0.9 }
+        foreach ($n in $pesos.Keys) {
+            $c = $k[$n]; if ($c -isnot [System.Drawing.Color]) { continue }
+            $mx = [Math]::Max($c.R, [Math]::Max($c.G, $c.B)); $mn = [Math]::Min($c.R, [Math]::Min($c.G, $c.B))
+            $p = (($mx - $mn) / 255.0) * $pesos[$n]
+            if ($mx -ge 60 -and $p -gt $pm) { $pm = $p; $mejor = $c }
+        }
+    }
+    if ($k -and $k.Tema -is [System.Drawing.Color]) { $mejor = $k.Tema }   # una skin puede elegir su color: Tema = (C r g b)
+    if (-not $mejor) { return (C 255 0 0) }
+    # se sube el brillo hasta que el canal más alto llegue a 255 (así TC n funciona igual que con el rojo)
+    $mx = [double][Math]::Max($mejor.R, [Math]::Max($mejor.G, $mejor.B)); $f = 255.0 / $mx
+    return (C ([int][Math]::Min(255, $mejor.R * $f)) ([int][Math]::Min(255, $mejor.G * $f)) ([int][Math]::Min(255, $mejor.B * $f)))
+}
+function Tema-Tono($a, $n) { [System.Drawing.Color]::FromArgb([int]($a.R * $n / 255), [int]($a.G * $n / 255), [int]($a.B * $n / 255)) }
+function Tema-Claro($a, $n) { [System.Drawing.Color]::FromArgb([int]($a.R + (255 - $a.R) * $n / 255), [int]($a.G + (255 - $a.G) * $n / 255), [int]($a.B + (255 - $a.B) * $n / 255)) }
+# TC/TCL apuntan qué tonos se usan: al cambiar de skin solo se cambian esos (si se probaban los 255, el blanco
+# coincidía con un tono casi blanco de las skins claras y las letras se iban volviendo rosas con cada cambio)
+$script:tcUsa = @{}; $script:tcUsaL = @{}
+function TC($n) { if (-not $script:tcA) { Tema-Calcular }; $script:tcUsa[[int]$n] = 1; Tema-Tono $script:tcA $n }
+function TCL($n) { if (-not $script:tcA) { Tema-Calcular }; $script:tcUsaL[[int]$n] = 1; Tema-Claro $script:tcA $n }
+# nombre de arriba de las ventanas: el título de la skin (o su nombre si no tiene) y una letra que quepa
+function Tema-Nombre {
+    $k = $null; try { $k = $Skins[$script:skinNombre] } catch {}
+    $n = $(if ($k -and $k.Titulo) { [string]$k.Titulo } elseif ($script:skinNombre) { [string]$script:skinNombre } else { 'c00lgui' })
+    return $n
+}
+# devuelve @(fuente, alto y): 20 pt si cabe; si no, más pequeña y algo más abajo para seguir centrada
+$script:tnCache = @{}
+function Tema-Fuente-Nombre($g, $txt, $max) {
+    $llave = "$txt|$max"; if ($script:tnCache.ContainsKey($llave)) { return $script:tnCache[$llave] }
+    $t = 20
+    while ($t -gt 10) { $ft = FntP('Arial Black', $t); if ($g.MeasureString($txt, $ft).Width -le $max) { break }; $ft.Dispose(); $t-- }
+    if ($t -le 10) { $ft = FntP('Arial Black', 10) }
+    $r = @($ft, (7 + [int]((20 - $t) * 0.7))); $script:tnCache[$llave] = $r; return $r
+}
+function Tema-Calcular {
+    $a = Tema-Acento; $script:tcA = $a
+    $luz = 0.299 * $a.R + 0.587 * $a.G + 0.114 * $a.B
+    $script:tcTxt = $(if ($luz -gt 60) { [System.Drawing.Color]::Black } else { [System.Drawing.Color]::White })
+}
+# cada color del acento viejo pasa al mismo tono del nuevo (recorre todos los controles de la ventana)
+function Tema-Pasar($c, $mapa, $txtV) {
+    $v = $c.BackColor.ToArgb(); if ($mapa.ContainsKey($v)) { $c.BackColor = $mapa[$v] }
+    $v = $c.ForeColor.ToArgb(); if ($mapa.ContainsKey($v)) { $c.ForeColor = $mapa[$v] }
+    if ($c -is [System.Windows.Forms.ButtonBase]) {
+        $fa = $c.FlatAppearance
+        $v = $fa.BorderColor.ToArgb(); if ($mapa.ContainsKey($v)) { $fa.BorderColor = $mapa[$v] }
+        $v = $fa.MouseOverBackColor.ToArgb(); if ($mapa.ContainsKey($v)) { $fa.MouseOverBackColor = $mapa[$v] }
+        $v = $fa.MouseDownBackColor.ToArgb(); if ($mapa.ContainsKey($v)) { $fa.MouseDownBackColor = $mapa[$v] }
+        if ($c.BackColor.ToArgb() -eq $script:tcA.ToArgb() -and $c.ForeColor.ToArgb() -eq $txtV.ToArgb()) { $c.ForeColor = $script:tcTxt }
+    }
+    if ($c -is [System.Windows.Forms.RichTextBox] -and $c.TextLength) {
+        # las líneas ya escritas de la consola: se cambia su tabla de colores del RTF
+        $rtf = [regex]::Replace($c.Rtf, '\\red(\d+)\\green(\d+)\\blue(\d+);', {
+            param($m); $v = [System.Drawing.Color]::FromArgb([int]$m.Groups[1].Value, [int]$m.Groups[2].Value, [int]$m.Groups[3].Value).ToArgb()
+            if ($mapa.ContainsKey($v)) { $n = $mapa[$v]; '\red{0}\green{1}\blue{2};' -f $n.R, $n.G, $n.B } else { $m.Value } })
+        if ($rtf -ne $c.Rtf) { $c.Rtf = $rtf; $c.SelectionStart = $c.TextLength; $c.ScrollToCaret() }
+    }
+    foreach ($h in $c.Controls) { Tema-Pasar $h $mapa $txtV }
+}
+function Tema-Recolorear {
+    $viejo = $script:tcA; $txtV = $script:tcTxt
+    Tema-Calcular
+    $vent = @($script:vDsc, $script:vMus, $script:vTal, $script:vEdi) | Where-Object { $_ -and -not $_.IsDisposed }
+    if (-not $vent) { return }
+    if (-not $viejo -or $viejo.ToArgb() -eq $script:tcA.ToArgb()) { foreach ($w in $vent) { try { $w.Invalidate($true) } catch {} }; return }
+    $mapa = @{}
+    foreach ($n in @($script:tcUsa.Keys)) { $mapa[(Tema-Tono $viejo $n).ToArgb()] = (Tema-Tono $script:tcA $n) }
+    foreach ($n in @($script:tcUsaL.Keys)) { $o = (Tema-Claro $viejo $n).ToArgb(); if (-not $mapa.ContainsKey($o)) { $mapa[$o] = (Tema-Claro $script:tcA $n) } }
+    # los grises (blanco y negro incluidos) nunca son del acento
+    foreach ($o in @($mapa.Keys)) { $c = [System.Drawing.Color]::FromArgb($o); if ($c.R -eq $c.G -and $c.G -eq $c.B) { $mapa.Remove($o) } }
+    foreach ($w in $vent) { try { Tema-Pasar $w $mapa $txtV; $w.Invalidate($true) } catch {} }
+}
+
 # ================= DESCARGADOR DE VÍDEOS (c00lgui video downl0ader) =================
 # Ventana propia, con la estética de c00lgui (negro, bordes rojos, Arial Black), para bajar vídeos (MP4) o el audio (MP3)
 # de YouTube y de cientos de webs más con yt-dlp. Se abre con el botón "Descargar vídeos" (Abrir = 'c00lgui:descargador',
@@ -15375,6 +15473,7 @@ function Efecto-Entrada($prev) {
 #   ReadLineAsync; en cada tick se mira qué ha terminado. Así PowerShell nunca ejecuta código fuera del hilo de la ventana.
 # Estado en $script:dsc; ajustes DscCarpeta, DscModo ('video'/'audio') y DscCalidad ('max','1080','720','480') en ajustes.txt.
 # yt-dlp escribe líneas marcadas que se leen en Dsc-Salida: C00L|bytes|total|estimado|velocidad|eta, C00LTIT|título, C00LFIN|ruta.
+# Enlaces de playlist de YouTube (/playlist?list=) bajan la lista entera en una carpeta; los de Spotify van por Sp-* (abajo).
 $DscMotorDir = Join-Path $Raiz 'herramientas'
 $DscPiezas = @(
     @{ Nombre = 'yt-dlp'; Clave = 'yt'; Mb = 23; Zip = $false
@@ -15387,8 +15486,8 @@ $DscPiezas = @(
        Url = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip'
        Sumas = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum'; Linea = 'Hash' }
 )
-$DscW = 560; $DscH = 470
-$script:vDsc = $null; $script:dsc = $null; $script:dscHttp = $null; $script:dscArrastre = $null
+$DscW = 560; $DscH = 560
+$script:vDsc = $null; $script:dsc = $null; $script:dscHttp = $null; $script:dscArrastre = $null; $script:dscSaliendo = $false
 $dscTimer = New-Object System.Windows.Forms.Timer; $dscTimer.Interval = 100
 $dscTimer.Add_Tick({
     try { Dsc-Tick } catch { $dscTimer.Stop(); try { Dsc-Fallo "Error interno del descargador: $($_.Exception.Message)" } catch {} }
@@ -15456,7 +15555,7 @@ function Dsc-Traducir($m) {
 }
 function Dsc-Log($texto, $color) {
     $rt = $script:dscLog; if (-not $rt -or $rt.IsDisposed) { return }
-    $col = switch ($color) { 'rojo' { (C 255 45 45) } 'gris' { (C 125 125 125) } 'oscuro' { (C 150 0 0) } default { (C 235 235 235) } }
+    $col = switch ($color) { 'rojo' { (C 255 45 45) } 'gris' { (C 125 125 125) } 'oscuro' { (TC 150) } default { (C 235 235 235) } }
     if ($rt.TextLength -gt 60000) { $rt.Clear() }
     $rt.SelectionStart = $rt.TextLength; $rt.SelectionLength = 0; $rt.SelectionColor = $col
     $rt.AppendText('> ' + [string]$texto + "`n")
@@ -15645,14 +15744,24 @@ function Dsc-Salida($l) {
         if ($got -ge 0) { $d.UltBytes = $got }
         $d.Got = $got; $d.Tot = $tot; $d.Vel = Dsc-Num $p[4]; $d.Eta = Dsc-Num $p[5]
         if ($tot -gt 0 -and $got -ge 0) { $d.Pct = [Math]::Min(1.0, $got / $tot) }
+        if ($d.Trabajo -eq 'spotify' -and $d.SpPaso -eq 'bajar' -and $d.SpI -lt $d.Canciones.Count) {
+            $c = $d.Canciones[$d.SpI]; $c.Estado = 'bajando'; $c.Pct = $d.Pct
+            if ($script:spLista -and $script:spLista.Visible) { $script:spLista.Invalidate() }
+        }
         Dsc-Invalidar-Barra; return
     }
     if ($l.StartsWith('C00LTIT|')) {
         $t = $l.Substring(8)
-        if ($t -ne $d.Titulo) { $d.Titulo = $t; Dsc-Log "objetivo: $t" }
+        if ($t -ne $d.Titulo) { $d.Titulo = $t; $d.Parte = 1; $d.UltBytes = 0; Dsc-Log "objetivo: $t" }
         return
     }
-    if ($l.StartsWith('C00LFIN|')) { $d.Archivo = $l.Substring(8); return }
+    if ($l.StartsWith('C00LFIN|')) { $d.Archivo = $l.Substring(8); if ($d.EsLista) { $d.PlOk++ }; return }
+    # con Spotify, cada canción prueba varios resultados: sus errores sueltos no cuentan (salvo el bloqueo por bot)
+    if ($d.Trabajo -eq 'spotify') {
+        if ($l -match 'not a bot') { $d.SpBloqueo = $true }
+        if ($l -match '^(ERROR|WARNING):') { Dsc-Log $l 'gris' }
+        return
+    }
     if ($l -match '^ERROR:\s*(.*)$') {
         $orig = $Matches[1]; $d.Error = Dsc-Traducir $orig
         Dsc-Log $d.Error 'rojo'; Dsc-Log ('   ' + $orig) 'gris'; return
@@ -15664,6 +15773,10 @@ function Dsc-Descargar {
     if (Dsc-Ocupado) { return }
     $url = $script:dscUrl.Text.Trim()
     if ($url -notmatch '^https?://\S+$') { Dsc-Log 'Pega primero un enlace (tiene que empezar por http).' 'rojo'; Dsc-Glitch 300; return }
+    $sp = Sp-Enlace $url
+    if ($sp) { Sp-Empezar $sp; return }
+    # playlist de YouTube (enlace /playlist?list=...): la lista entera en una carpeta con su nombre
+    $esLista = $url -match '(youtube\.com|music\.youtube\.com)/playlist\?'
     $m = Dsc-Motor
     if (-not $m.yt) { Dsc-Instalar; return }
     $audio = ($script:aj.DscModo -eq 'audio')
@@ -15671,10 +15784,17 @@ function Dsc-Descargar {
     $carpeta = Dsc-Carpeta
     try { New-Item -ItemType Directory -Force $carpeta | Out-Null } catch {}
     $a = New-Object System.Collections.ArrayList
-    [void]$a.AddRange(@('--no-playlist', '--newline', '--progress', '--color', 'never', '--no-simulate', '--no-mtime', '--encoding', 'utf-8'))
+    [void]$a.AddRange(@('--newline', '--progress', '--color', 'never', '--no-simulate', '--no-mtime', '--encoding', 'utf-8'))
     [void]$a.AddRange(@('--progress-template', 'download:C00L|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s'))
-    [void]$a.AddRange(@('--print', 'before_dl:C00LTIT|%(title)s', '--print', 'after_move:C00LFIN|%(filepath)s'))
-    [void]$a.AddRange(@('-o', (Join-Path $carpeta '%(title).150B [%(id)s].%(ext)s')))
+    [void]$a.AddRange(@('--print', 'after_move:C00LFIN|%(filepath)s'))
+    if ($esLista) {
+        # -i: si un vídeo de la lista no se puede bajar, sigue con los demás
+        [void]$a.AddRange(@('--yes-playlist', '-i', '--print', 'before_dl:C00LTIT|%(playlist_index)s/%(n_entries)s · %(title)s'))
+        [void]$a.AddRange(@('-o', (Join-Path $carpeta '%(playlist_title).100B\%(playlist_index)03d - %(title).120B [%(id)s].%(ext)s')))
+    } else {
+        [void]$a.AddRange(@('--no-playlist', '--print', 'before_dl:C00LTIT|%(title)s'))
+        [void]$a.AddRange(@('-o', (Join-Path $carpeta '%(title).150B [%(id)s].%(ext)s')))
+    }
     if ($m.ff) { [void]$a.AddRange(@('--ffmpeg-location', (Split-Path $m.ff))) }
     if ($m.de) { [void]$a.AddRange(@('--js-runtimes', "deno:$($m.de)")) }
     if ($audio) {
@@ -15694,7 +15814,9 @@ function Dsc-Descargar {
     $d = $script:dsc
     $d.Trabajo = 'bajar'; $d.Fase = ''; $d.Titulo = ''; $d.Archivo = ''; $d.Error = $null; $d.Cancelado = $false
     $d.Parte = 1; $d.UltBytes = 0; $d.Pct = 0.0; $d.Got = -1; $d.Tot = -1; $d.Vel = -1; $d.Eta = -1; $d.Audio = $audio; $d.ConFf = [bool]$m.ff
-    $d.Desde = (Get-Date).AddSeconds(-2); $d.CarpetaUsada = $carpeta
+    $d.Desde = (Get-Date).AddSeconds(-2); $d.CarpetaUsada = $carpeta; $d.EsLista = $esLista; $d.PlOk = 0
+    if ($esLista) { $que = "playlist de YouTube ($que)" }
+    Dsc-Pestana 'consola'
     Dsc-Log "descargando $que en $carpeta"
     try { Dsc-Lanzar $m.yt $a } catch { Dsc-Fallo "No se pudo arrancar yt-dlp: $($_.Exception.Message)"; return }
     Dsc-Glitch 350; Dsc-Estado; $dscTimer.Start()
@@ -15727,15 +15849,20 @@ function Dsc-Fin-Proceso {
         } catch {}
         Dsc-Log 'descarga cancelada (trozos a medias borrados).' 'rojo'; $d.Fase = 'cancelado'; Dsc-Estado; return
     }
-    if ($code -eq 0) {
+    if ($d.EsLista -and $d.PlOk -gt 0) {
+        $d.Fase = 'listo'; $d.Pct = 1.0; $d.Ultimo = Split-Path $d.Archivo
+        Dsc-Log "COMPLETADO: $($d.PlOk) vídeos de la playlist." $(if ($code -ne 0) { 'gris' })
+        if ($code -ne 0) { Dsc-Log 'Algunos vídeos de la lista no se pudieron bajar (privados o borrados).' 'gris' }
+        Dsc-Glitch 700; Gratis-Avisar "Playlist descargada: $($d.PlOk) vídeos."
+    } elseif ($code -eq 0) {
         $d.Fase = 'listo'; $d.Pct = 1.0
         if ($d.Archivo -and (Test-Path -LiteralPath $d.Archivo)) {
             $d.Ultimo = $d.Archivo
             Dsc-Log "COMPLETADO: $(Split-Path -Leaf $d.Archivo)"
         } else { Dsc-Log 'COMPLETADO (puede que ya estuviera descargado).' }
-        Dsc-Glitch 700
+        Dsc-Glitch 700; Mus-Refrescar-Si-Abierto
         $nombre = $(if ($d.Titulo) { $d.Titulo } else { 'el vídeo' })
-        Dsc-Avisar-Panel "Descarga terminada: $nombre"
+        Gratis-Avisar "Descarga terminada: $nombre"
     } else {
         $d.Fase = 'error'
         if (-not $d.Error) { Dsc-Log "yt-dlp ha terminado con un error (código $code)." 'rojo' }
@@ -15748,6 +15875,7 @@ function Dsc-Fallo($texto) {
     Dsc-Log $texto 'rojo'
     Dsc-Http-Cerrar
     if ($d.Proc) { try { if (-not $d.Proc.HasExited) { & taskkill.exe /PID $d.Proc.Id /T /F 2>$null | Out-Null } } catch {}; $d.Proc = $null }
+    if ($d.Trabajo -eq 'spotify' -and $d.SpCarpeta) { Get-ChildItem -LiteralPath $d.SpCarpeta -Filter '_c00l_tmp_*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
     $d.Trabajo = $null; $d.Fase = 'error'; $d.TOut = $null; $d.TErr = $null
     Dsc-Glitch 400; Dsc-Estado
 }
@@ -15762,12 +15890,14 @@ function Dsc-Parar {
     }
     $d.Cancelado = $true
     if ($d.Proc) { try { if (-not $d.Proc.HasExited) { & taskkill.exe /PID $d.Proc.Id /T /F 2>$null | Out-Null } } catch {} }
+    elseif ($d.Trabajo -eq 'spotify') { Sp-Terminar $true }   # leyendo la lista o en la pausa entre canciones
 }
 
 function Dsc-Tick {
     $d = $script:dsc; if (-not $d) { $dscTimer.Stop(); return }
     if ($d.Trabajo -eq 'instalar') { Dsc-Tick-Instalar }
-    elseif ($d.Trabajo -and $d.Proc) { if (Dsc-Leer) { Dsc-Fin-Proceso } }
+    elseif ($d.Trabajo -and $d.Proc) { if (Dsc-Leer) { if ($d.Trabajo -eq 'spotify') { Sp-Proceso-Fin } else { Dsc-Fin-Proceso } } }
+    elseif ($d.Trabajo -eq 'spotify') { Sp-Tick }
     $ahora = [Environment]::TickCount
     $vivo = $script:vDsc -and -not $script:vDsc.IsDisposed -and $script:vDsc.Visible
     if ($vivo) {
@@ -15778,13 +15908,245 @@ function Dsc-Tick {
     if (-not $d.Trabajo -and $ahora -ge $d.GlitchHasta -and -not $d.GlitchAntes) { $dscTimer.Stop() }
 }
 
+# ---------- SPOTIFY: playlists, álbumes y canciones ----------
+# Spotify no deja bajar su audio (DRM), así que de Spotify solo se lee la LISTA (título, artistas, duración) de su
+# reproductor para webs (open.spotify.com/embed/<tipo>/<id>, JSON en __NEXT_DATA__; sin cuenta, máx. 100 canciones).
+# Cada canción se busca en YouTube Music (5 primeros resultados de canciones; se queda con el primero cuya duración se
+# parezca a la de Spotify, ±10 s) y si no, en YouTube (±20 s). Se baja en MP3 con la portada cuadrada y ffmpeg le pone
+# título, artista, álbum y número. Las que ya existen se saltan (volver a pulsar DESCARGAR = reintentar las que fallaron).
+# Entre canción y canción hay una pausa de 1,5-3 s para que YouTube no crea que somos un bot.
+# Estado: $script:dsc.Canciones (lista de @{ N, Titulo, Artistas, Artista1, Dur, Estado, Pct, Intento, Final }),
+# SpPaso = lista / bajar / etiquetar / pausa / siguiente, SpI = canción actual.
+function Sp-Enlace($url) {
+    if ($url -match '^https?://open\.spotify\.com/(?:intl-[a-zA-Z-]+/)?(playlist|album|track)/([A-Za-z0-9]+)') { return @{ Tipo = $Matches[1]; Id = $Matches[2] } }
+    return $null
+}
+# nombre válido para un archivo o una carpeta de Windows
+function Sp-Limpio($s) {
+    $s = ([string]$s) -replace '[\\/:*?"<>|\x00-\x1f]', '_'
+    $s = $s.Trim().TrimEnd('.').Trim()
+    if ($s.Length -gt 120) { $s = $s.Substring(0, 120).Trim() }
+    if (-not $s) { $s = 'sin nombre' }
+    return $s
+}
+function Sp-Empezar($sp) {
+    $m = Dsc-Motor
+    if (-not $m.yt) { Dsc-Instalar; return }
+    if (-not $m.ff) { Dsc-Log 'Para las canciones de Spotify hace falta ffmpeg: pulsa COMPLETAR MOTOR.' 'rojo'; return }
+    $d = $script:dsc
+    $d.Trabajo = 'spotify'; $d.SpPaso = 'lista'; $d.Fase = ''; $d.Error = $null; $d.Cancelado = $false; $d.SpBloqueo = $false; $d.EsLista = $false
+    $d.Canciones = New-Object System.Collections.ArrayList; $d.SpI = 0; $d.SpNombre = ''; $d.SpTipo = $sp.Tipo; $d.SpCarpeta = ''
+    $d.Titulo = ''; $d.Archivo = ''; $d.Pct = 0.0; $d.Got = -1; $d.Tot = -1; $d.Vel = -1; $d.Eta = -1; $d.Audio = $true; $d.ConFf = $true
+    $wc = New-Object System.Net.WebClient; $wc.Encoding = [System.Text.Encoding]::UTF8
+    $wc.Headers.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36')
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $d.SpWc = $wc; $d.SpT0 = [Environment]::TickCount
+    $d.SpPedido = $wc.DownloadStringTaskAsync("https://open.spotify.com/embed/$($sp.Tipo)/$($sp.Id)")
+    $que = switch ($sp.Tipo) { 'playlist' { 'la playlist' } 'album' { 'el álbum' } default { 'la canción' } }
+    Dsc-Log "leyendo $que de Spotify..."
+    if ($script:aj.DscModo -ne 'audio') { Dsc-Log 'de Spotify siempre se baja el audio en MP3.' 'gris' }
+    Dsc-Pestana 'canciones'; Sp-Refrescar-Lista
+    Dsc-Glitch 350; Dsc-Estado; $dscTimer.Start()
+}
+function Sp-Leer-Lista($html) {
+    if ($html -notmatch '(?s)<script id="__NEXT_DATA__" type="application/json">(.*?)</script>') { throw 'Spotify no ha devuelto la lista.' }
+    Add-Type -AssemblyName System.Web.Extensions
+    $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer; $js.MaxJsonLength = 50MB
+    $j = $js.DeserializeObject($Matches[1])
+    $e = $null
+    try { $e = $j['props']['pageProps']['state']['data']['entity'] } catch {}
+    if (-not $e) { throw 'No encuentro esa lista en Spotify (¿es privada o el enlace está mal?).' }
+    $d = $script:dsc
+    $d.SpNombre = [string]$e['name']
+    $lista = @()
+    if ($e['type'] -eq 'track') {
+        $art = @($e['artists'] | ForEach-Object { [string]$_['name'] })
+        $lista += , @([string]$e['name'], ($art -join ', '), $art[0], [double]$e['duration'])
+        $d.SpAlbum = ''
+    } else {
+        foreach ($t in @($e['trackList'])) {
+            if (-not $t) { continue }
+            $art = @(([string]$t['subtitle']).Replace([char]0xA0, ' ') -split ',\s*' | Where-Object { $_ })
+            $lista += , @([string]$t['title'], ($art -join ', '), $art[0], [double]$t['duration'])
+        }
+        $d.SpAlbum = $d.SpNombre
+    }
+    if (-not $lista.Count) { throw 'Esa lista de Spotify está vacía.' }
+    $n = 0
+    foreach ($x in $lista) {
+        $n++
+        [void]$d.Canciones.Add(@{ N = $n; Titulo = $x[0]; Artistas = $x[1]; Artista1 = $x[2]; Dur = [int]($x[3] / 1000); Estado = 'cola'; Pct = 0.0; Intento = 0; Final = '' })
+    }
+    # una canción suelta va a la carpeta de siempre; una lista, a una carpeta con su nombre
+    $d.SpCarpeta = $(if ($e['type'] -eq 'track') { Dsc-Carpeta } else { Join-Path (Dsc-Carpeta) (Sp-Limpio $d.SpNombre) })
+    try { New-Item -ItemType Directory -Force $d.SpCarpeta | Out-Null } catch { throw "No se puede crear la carpeta $($d.SpCarpeta)." }
+    Dsc-Log ("{0}: {1} ({2} canciones) → {3}" -f $(if ($e['type'] -eq 'album') { 'álbum' } elseif ($e['type'] -eq 'track') { 'canción' } else { 'playlist' }), $d.SpNombre, $n, $d.SpCarpeta)
+    if ($n -ge 100 -and $e['type'] -eq 'playlist') { Dsc-Log 'Ojo: sin cuenta de Spotify solo se pueden leer las 100 primeras canciones.' 'gris' }
+}
+function Sp-Tick {
+    $d = $script:dsc
+    switch ($d.SpPaso) {
+        'lista' {
+            if (-not $d.SpPedido.IsCompleted) {
+                if ([Environment]::TickCount - $d.SpT0 -gt 30000) { try { $d.SpWc.CancelAsync() } catch {}; Dsc-Fallo 'Spotify no responde.' }
+                return
+            }
+            if ($d.SpPedido.IsFaulted) { Dsc-Fallo "No se pudo leer Spotify: $($d.SpPedido.Exception.InnerException.Message)"; return }
+            try { Sp-Leer-Lista $d.SpPedido.Result } catch { Dsc-Fallo $_.Exception.Message; return }
+            try { $d.SpWc.Dispose() } catch {}
+            $d.SpI = 0; $d.SpPaso = 'siguiente'; Sp-Refrescar-Lista
+        }
+        'pausa' { if ([Environment]::TickCount -ge $d.SpHasta) { $d.SpPaso = 'siguiente' } }
+        'siguiente' { Sp-Siguiente }
+    }
+}
+function Sp-Siguiente {
+    $d = $script:dsc
+    while ($d.SpI -lt $d.Canciones.Count) {
+        $c = $d.Canciones[$d.SpI]
+        # en el nombre del archivo solo va el artista principal (con todos no cabía); los demás van en las etiquetas
+        $quien = $(if ($c.Artista1) { $c.Artista1 } else { $c.Artistas })
+        $c.Final = Join-Path $d.SpCarpeta ((Sp-Limpio "$quien - $($c.Titulo)") + '.mp3')
+        if (Test-Path -LiteralPath $c.Final) { $c.Estado = 'ya'; $d.SpI++; continue }
+        Sp-Buscar $c 1; return
+    }
+    Sp-Terminar $false
+}
+function Sp-Buscar($c, $intento) {
+    $d = $script:dsc; $m = Dsc-Motor
+    $c.Estado = 'buscando'; $c.Intento = $intento; $c.Pct = 0.0
+    $d.SpPaso = 'bajar'; $d.Archivo = ''; $d.Parte = 1; $d.UltBytes = 0; $d.Pct = 0.0; $d.Got = -1; $d.Tot = -1; $d.Vel = -1; $d.Eta = -1
+    $d.Titulo = "$($c.Artistas) - $($c.Titulo)"
+    $tmp = Join-Path $d.SpCarpeta ('_c00l_tmp_' + $c.N)
+    Get-ChildItem -LiteralPath $d.SpCarpeta -Filter ('_c00l_tmp_' + $c.N + '.*') -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    $a = New-Object System.Collections.ArrayList
+    [void]$a.AddRange(@('--newline', '--progress', '--color', 'never', '--no-simulate', '--no-mtime', '--encoding', 'utf-8', '--playlist-end', '5', '--max-downloads', '1'))
+    [void]$a.AddRange(@('--progress-template', 'download:C00L|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s'))
+    [void]$a.AddRange(@('--print', 'after_move:C00LFIN|%(filepath)s', '-o', "$tmp.%(ext)s"))
+    [void]$a.AddRange(@('--ffmpeg-location', (Split-Path $m.ff)))
+    if ($m.de) { [void]$a.AddRange(@('--js-runtimes', "deno:$($m.de)")) }
+    $margen = $(if ($intento -eq 1) { 10 } else { 20 })
+    if ($c.Dur -gt 0) { [void]$a.AddRange(@('--match-filter', ('duration>={0} & duration<={1}' -f [Math]::Max(1, $c.Dur - $margen), ($c.Dur + $margen)))) }
+    # portada: la miniatura recortada en cuadrado (el \\, es una coma escapada para ffmpeg)
+    [void]$a.AddRange(@('-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0', '--embed-thumbnail', '--convert-thumbnails', 'jpg',
+        '--ppa', 'ThumbnailsConvertor+ffmpeg_o:-c:v mjpeg -vf crop=min(iw\\,ih):min(iw\\,ih)'))
+    $busca = "$($c.Artista1) $($c.Titulo)"
+    if ($intento -eq 1) { [void]$a.Add('https://music.youtube.com/search?q=' + [Uri]::EscapeDataString($busca) + '#songs') }
+    else { [void]$a.Add("ytsearch5:$($c.Artista1) - $($c.Titulo)") }
+    try { Dsc-Lanzar $m.yt $a } catch { Dsc-Fallo "No se pudo arrancar yt-dlp: $($_.Exception.Message)"; return }
+    Sp-Refrescar-Lista
+}
+# termina un proceso (búsqueda/descarga o etiquetado) de la canción actual
+function Sp-Proceso-Fin {
+    $d = $script:dsc
+    try { $d.Proc.Dispose() } catch {}
+    $d.Proc = $null
+    if ($d.Cancelado) { Sp-Terminar $true; return }
+    $c = $d.Canciones[$d.SpI]
+    if ($d.SpPaso -eq 'etiquetar') {
+        if (Test-Path -LiteralPath $c.Final) { Remove-Item -LiteralPath $d.SpTmp -Force -ErrorAction SilentlyContinue }
+        else { Move-Item -LiteralPath $d.SpTmp $c.Final -Force -ErrorAction SilentlyContinue }   # sin etiquetas, pero la canción no se pierde
+        $c.Estado = 'hecha'; $c.Pct = 1.0
+        Sp-Pausa; return
+    }
+    if ($d.Archivo -and (Test-Path -LiteralPath $d.Archivo)) {
+        # título, artista, álbum y número (la portada ya va dentro)
+        $c.Estado = 'etiquetando'; $d.SpPaso = 'etiquetar'; $d.SpTmp = $d.Archivo
+        $a = @('-v', 'error', '-y', '-i', $d.Archivo, '-map', '0', '-c', 'copy', '-id3v2_version', '3',
+            '-metadata', "title=$($c.Titulo)", '-metadata', "artist=$($c.Artistas)", '-metadata', "track=$($c.N)/$($d.Canciones.Count)")
+        if ($d.SpAlbum) { $a += @('-metadata', "album=$($d.SpAlbum)") }
+        $a += $c.Final
+        try { Dsc-Lanzar (Dsc-Motor).ff $a } catch { Move-Item -LiteralPath $d.SpTmp $c.Final -Force -ErrorAction SilentlyContinue; $c.Estado = 'hecha'; Sp-Pausa }
+        Sp-Refrescar-Lista; return
+    }
+    if ($d.SpBloqueo) {
+        $c.Estado = 'cola'
+        Dsc-Log 'YouTube cree que eres un bot y ha bloqueado las descargas un rato. Espera y vuelve a pulsar DESCARGAR: las que ya están no se repiten.' 'rojo'
+        Sp-Terminar $false; return
+    }
+    if ($c.Intento -eq 1) { Dsc-Log "[$($c.N)] no está en YouTube Music, la busco en YouTube..." 'gris'; Sp-Buscar $c 2; return }
+    $c.Estado = 'nada'
+    Dsc-Log "[$($c.N)] no encontrada: $($c.Artistas) - $($c.Titulo)" 'rojo'
+    Sp-Pausa
+}
+function Sp-Pausa {
+    $d = $script:dsc
+    $d.SpI++; $d.SpPaso = 'pausa'; $d.SpHasta = [Environment]::TickCount + $Rnd.Next(1500, 3000)
+    Sp-Refrescar-Lista; Dsc-Invalidar-Barra
+}
+function Sp-Terminar($cancelado) {
+    $d = $script:dsc
+    if ($d.SpCarpeta) { Get-ChildItem -LiteralPath $d.SpCarpeta -Filter '_c00l_tmp_*' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue }
+    if ($cancelado) { foreach ($c in $d.Canciones) { if ($c.Estado -in @('buscando', 'bajando', 'etiquetando')) { $c.Estado = 'cola' } } }
+    $hechas = @($d.Canciones | Where-Object { $_.Estado -eq 'hecha' }).Count
+    $ya = @($d.Canciones | Where-Object { $_.Estado -eq 'ya' }).Count
+    $nada = @($d.Canciones | Where-Object { $_.Estado -eq 'nada' }).Count
+    $quedan = @($d.Canciones | Where-Object { $_.Estado -eq 'cola' }).Count
+    $d.Trabajo = $null; $d.SpPaso = ''; $d.Pct = $(if ($d.Canciones.Count) { ($hechas + $ya) / $d.Canciones.Count } else { 0 })
+    if ($d.SpCarpeta) { $d.Ultimo = $d.SpCarpeta }; $d.Titulo = $d.SpNombre
+    $res = "$hechas bajadas" + $(if ($ya) { ", $ya ya estaban" } else { '' }) + $(if ($nada) { ", $nada no encontradas" } else { '' }) + $(if ($quedan) { ", $quedan sin bajar" } else { '' })
+    if ($cancelado) { $d.Fase = 'cancelado'; Dsc-Log "cancelado: $res." 'rojo' }
+    elseif ($d.SpBloqueo) { $d.Fase = 'error'; $d.Error = 'YouTube ha bloqueado las descargas un rato.' }
+    else {
+        $d.Fase = 'listo'
+        Dsc-Log "TERMINADO: $res."
+        if ($nada -or $quedan) { Dsc-Log 'Pulsa DESCARGAR otra vez para reintentar las que faltan (las que ya están no se repiten).' 'gris' }
+        Gratis-Avisar "«$($d.SpNombre)» descargada: $res."
+    }
+    Dsc-Glitch 600; Sp-Refrescar-Lista; Dsc-Estado; Mus-Refrescar-Si-Abierto
+}
+# ---------- lista de canciones (pestaña CANCIONES) ----------
+function Sp-Refrescar-Lista {
+    $lb = $script:spLista; if (-not $lb -or $lb.IsDisposed) { return }
+    $d = $script:dsc; $n = $(if ($d.Canciones) { $d.Canciones.Count } else { 0 })
+    if ($lb.Items.Count -ne $n) {
+        $lb.BeginUpdate(); $lb.Items.Clear(); for ($i = 0; $i -lt $n; $i++) { [void]$lb.Items.Add($i) }; $lb.EndUpdate()
+    }
+    # que se vea la canción que se está bajando
+    if ($d.Trabajo -eq 'spotify' -and $n -gt 0) {
+        $vis = [Math]::Max(1, [int]($lb.ClientSize.Height / $lb.ItemHeight))
+        $i = [Math]::Min($d.SpI, $n - 1)
+        if ($i -lt $lb.TopIndex -or $i -ge $lb.TopIndex + $vis) { $lb.TopIndex = [Math]::Max(0, $i - 1) }
+    }
+    $lb.Invalidate()
+}
+function Sp-Pintar-Item($e) {
+    if ($e.Index -lt 0) { return }
+    $d = $script:dsc; if (-not $d.Canciones -or $e.Index -ge $d.Canciones.Count) { return }
+    $c = $d.Canciones[$e.Index]; $g = $e.Graphics; $r = $e.Bounds
+    $actual = ($d.Trabajo -eq 'spotify' -and $e.Index -eq $d.SpI)
+    $fondo = New-Object System.Drawing.SolidBrush($(if ($actual) { (TC 60) } else { (TC 8) })); $g.FillRectangle($fondo, $r); $fondo.Dispose()
+    $f = $script:spFnt; $K = $script:K
+    $fl = [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, EndEllipsis, SingleLine, NoPrefix'
+    $fr = [System.Windows.Forms.TextFormatFlags]'Right, VerticalCenter, SingleLine, NoPrefix'
+    $num = New-Object System.Drawing.Rectangle(($r.X + [int](4 * $K)), $r.Y, [int](30 * $K), $r.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($g, ('{0,3}' -f $c.N), $f, $num, (C 120 120 120), $fl)
+    $est = switch ($c.Estado) {
+        'cola' { @('en cola', (C 110 110 110)) }
+        'buscando' { @($(if ($c.Intento -ge 2) { 'buscando en YouTube...' } else { 'buscando...' }), (TCL 70)) }
+        'bajando' { @(('bajando {0:0}%' -f ($c.Pct * 100)), (TCL 70)) }
+        'etiquetando' { @('poniendo datos...', (TCL 70)) }
+        'hecha' { @('✓ hecha', (C 235 235 235)) }
+        'ya' { @('ya estaba', (C 140 140 140)) }
+        'nada' { @('✗ no encontrada', (C 255 45 45)) }
+        default { @('', (C 110 110 110)) }
+    }
+    $wEst = [int](120 * $K)
+    $rEst = New-Object System.Drawing.Rectangle(($r.Right - $wEst - [int](6 * $K)), $r.Y, $wEst, $r.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $est[0], $f, $rEst, $est[1], $fr)
+    $x0 = $r.X + [int](38 * $K)
+    $rNom = New-Object System.Drawing.Rectangle($x0, $r.Y, ($rEst.X - $x0 - [int](8 * $K)), $r.Height)
+    $col = $(if ($c.Estado -in @('ya', 'cola')) { (C 170 170 170) } else { [System.Drawing.Color]::White })
+    [System.Windows.Forms.TextRenderer]::DrawText($g, "$($c.Artistas) - $($c.Titulo)", $f, $rNom, $col, $fl)
+}
+
 # ---------- la ventana ----------
 function Dsc-Invalidar-Barra { if ($script:dscBarra -and -not $script:dscBarra.IsDisposed) { $script:dscBarra.Invalidate() } }
 function Dsc-Boton($texto, $x, $y, $w, $h, $accion, $tam = 9) {
     $b = New-Object System.Windows.Forms.Button; $b.Text = $texto; $b.FlatStyle = 'Flat'; $b.Tag = $accion; $b.TabStop = $false
     $b.BackColor = [System.Drawing.Color]::Black; $b.ForeColor = [System.Drawing.Color]::White
-    $b.FlatAppearance.BorderColor = (C 255 0 0); $b.FlatAppearance.BorderSize = 1
-    $b.FlatAppearance.MouseOverBackColor = (C 45 0 0); $b.FlatAppearance.MouseDownBackColor = (C 255 0 0)
+    $b.FlatAppearance.BorderColor = (TC 255); $b.FlatAppearance.BorderSize = 1
+    $b.FlatAppearance.MouseOverBackColor = (TC 45); $b.FlatAppearance.MouseDownBackColor = (TC 255)
     $b.Font = Fnt('Arial', $tam, [System.Drawing.FontStyle]::Bold); $b.UseMnemonic = $false
     $b.Location = New-Object System.Drawing.Point($x, $y); $b.Size = New-Object System.Drawing.Size($w, $h)
     $b.Add_Click({ & $this.Tag })
@@ -15795,12 +16157,12 @@ function Dsc-Boton($texto, $x, $y, $w, $h, $accion, $tam = 9) {
 # (no se usa Enabled = $false: WinForms deja los botones planos desactivados sin texto)
 function Dsc-Marcar($b, $si, $apagado = $false) {
     if ($apagado) {
-        $b.BackColor = $(if ($si) { (C 60 0 0) } else { [System.Drawing.Color]::Black }); $b.ForeColor = (C 95 95 95)
-        $b.FlatAppearance.BorderColor = (C 90 0 0); $b.FlatAppearance.MouseOverBackColor = $b.BackColor; return
+        $b.BackColor = $(if ($si) { (TC 60) } else { [System.Drawing.Color]::Black }); $b.ForeColor = (C 95 95 95)
+        $b.FlatAppearance.BorderColor = (TC 90); $b.FlatAppearance.MouseOverBackColor = $b.BackColor; return
     }
-    $b.FlatAppearance.BorderColor = (C 255 0 0)
-    if ($si) { $b.BackColor = (C 255 0 0); $b.ForeColor = [System.Drawing.Color]::Black; $b.FlatAppearance.MouseOverBackColor = (C 255 0 0) }
-    else { $b.BackColor = [System.Drawing.Color]::Black; $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.MouseOverBackColor = (C 45 0 0) }
+    $b.FlatAppearance.BorderColor = (TC 255)
+    if ($si) { $b.BackColor = (TC 255); $b.ForeColor = $script:tcTxt; $b.FlatAppearance.MouseOverBackColor = (TC 255) }
+    else { $b.BackColor = [System.Drawing.Color]::Black; $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.MouseOverBackColor = (TC 45) }
 }
 function Dsc-Estado {
     if (-not $script:vDsc -or $script:vDsc.IsDisposed) { return }
@@ -15813,7 +16175,7 @@ function Dsc-Estado {
     $m = Dsc-Motor
     $sinYt = -not $m.yt; $d.SinYt = $sinYt
     $g = $script:dscBtnGo
-    if ($d.Trabajo -eq 'bajar') { $g.Text = 'CANCELAR' }
+    if ($d.Trabajo -in @('bajar', 'spotify')) { $g.Text = 'CANCELAR' }
     elseif ($d.Trabajo -eq 'instalar') { $g.Text = 'CANCELAR INSTALACIÓN' }
     elseif ($d.Trabajo) { $g.Text = 'ACTUALIZANDO...' }
     elseif ($sinYt) { $mb = 0; foreach ($p in $faltan) { $mb += $p.Mb }; $g.Text = "INSTALAR MOTOR (~$mb MB)" }
@@ -15844,10 +16206,17 @@ function Dsc-Pegar {
 }
 function Dsc-Go {
     $d = $script:dsc
-    if ($d.Trabajo -in @('bajar', 'instalar')) { Dsc-Parar; return }
+    if ($d.Trabajo -in @('bajar', 'instalar', 'spotify')) { Dsc-Parar; return }
     if (-not (Dsc-Motor).yt) { Dsc-Instalar } else { Dsc-Descargar }
 }
 
+function Dsc-Pestana($cual) {
+    if (-not $script:dscMarcoLog -or $script:dscMarcoLog.IsDisposed) { return }
+    $lista = ($cual -eq 'canciones')
+    $script:dscMarcoLog.Visible = -not $lista; $script:dscMarcoLista.Visible = $lista
+    Dsc-Marcar $script:dscTabLog (-not $lista); Dsc-Marcar $script:dscTabLista $lista
+    if ($lista) { Sp-Refrescar-Lista }
+}
 function Mostrar-Descargador {
     if (-not $script:dsc) { $script:dsc = @{ Trabajo = $null; Fase = ''; Pct = 0.0; Got = -1; Tot = -1; Vel = -1; Eta = -1; Titulo = ''; Ultimo = ''; GlitchHasta = 0; GlitchAntes = $false; Motor = '' } }
     if ($script:vDsc -and -not $script:vDsc.IsDisposed) {
@@ -15860,10 +16229,10 @@ function Mostrar-Descargador {
     $f.ClientSize = New-Object System.Drawing.Size($DscW, $DscH)
     $f.GetType().GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'Instance,NonPublic').SetValue($f, $true, $null)
 
-    $cerrar = Dsc-Boton 'X' ($DscW - 40) 10 28 28 { $script:vDsc.Hide() } 10; $cerrar.ForeColor = (C 255 0 0)
+    $cerrar = Dsc-Boton 'X' ($DscW - 40) 10 28 28 { $script:vDsc.Hide() } 10; $cerrar.ForeColor = (TC 255)
 
     # URL: caja negra con borde rojo
-    $marco = New-Object System.Windows.Forms.Panel; $marco.BackColor = (C 255 0 0)
+    $marco = New-Object System.Windows.Forms.Panel; $marco.BackColor = (TC 255)
     $marco.Location = New-Object System.Drawing.Point(84, 56); $marco.Size = New-Object System.Drawing.Size(374, 30)
     $dentro = New-Object System.Windows.Forms.Panel; $dentro.BackColor = [System.Drawing.Color]::Black
     $dentro.Location = New-Object System.Drawing.Point(1, 1); $dentro.Size = New-Object System.Drawing.Size(372, 28)
@@ -15905,17 +16274,27 @@ function Mostrar-Descargador {
     $barra.Add_Paint({ Dsc-Pintar-Barra $_.Graphics })
     $script:dscBarra = $barra
 
-    # consola
-    $mlog = New-Object System.Windows.Forms.Panel; $mlog.BackColor = (C 120 0 0)
-    $mlog.Location = New-Object System.Drawing.Point(16, 332); $mlog.Size = New-Object System.Drawing.Size(528, 92)
+    # pestañas: CONSOLA (lo que va pasando) y CANCIONES (la lista de Spotify)
+    $script:dscTabLog = Dsc-Boton 'CONSOLA' 16 330 96 22 { Dsc-Pestana 'consola' } 8
+    $script:dscTabLista = Dsc-Boton 'CANCIONES' 116 330 110 22 { Dsc-Pestana 'canciones' } 8
+    $mlog = New-Object System.Windows.Forms.Panel; $mlog.BackColor = (TC 120)
+    $mlog.Location = New-Object System.Drawing.Point(16, 356); $mlog.Size = New-Object System.Drawing.Size(528, 158)
     $rt = New-Object System.Windows.Forms.RichTextBox; $rt.ReadOnly = $true; $rt.BorderStyle = 'None'; $rt.DetectUrls = $false
-    $rt.BackColor = (C 8 0 0); $rt.ForeColor = (C 235 235 235); $rt.Font = Fnt('Consolas', 8.5); $rt.ScrollBars = 'Vertical'; $rt.TabStop = $false
-    $rt.Location = New-Object System.Drawing.Point(1, 1); $rt.Size = New-Object System.Drawing.Size(526, 90)
-    $mlog.Controls.Add($rt); $script:dscLog = $rt
+    $rt.BackColor = (TC 8); $rt.ForeColor = (C 235 235 235); $rt.Font = Fnt('Consolas', 8.5); $rt.ScrollBars = 'Vertical'; $rt.TabStop = $false
+    $rt.Location = New-Object System.Drawing.Point(1, 1); $rt.Size = New-Object System.Drawing.Size(526, 156)
+    $mlog.Controls.Add($rt); $script:dscLog = $rt; $script:dscMarcoLog = $mlog
+    $mlis = New-Object System.Windows.Forms.Panel; $mlis.BackColor = (TC 120); $mlis.Visible = $false
+    $mlis.Location = New-Object System.Drawing.Point(16, 356); $mlis.Size = New-Object System.Drawing.Size(528, 158)
+    $lb = New-Object System.Windows.Forms.ListBox; $lb.DrawMode = 'OwnerDrawFixed'; $lb.BorderStyle = 'None'; $lb.IntegralHeight = $false
+    $lb.BackColor = (TC 8); $lb.TabStop = $false
+    $lb.Location = New-Object System.Drawing.Point(1, 1); $lb.Size = New-Object System.Drawing.Size(526, 156)
+    $lb.Add_DrawItem({ Sp-Pintar-Item $_ })
+    $mlis.Controls.Add($lb); $script:spLista = $lb; $script:dscMarcoLista = $mlis
+    $script:spFnt = Fnt('Consolas', 8.5)
 
-    $script:dscBtnMotor = Dsc-Boton 'ACTUALIZAR MOTOR' 394 434 150 26 { Dsc-Actualizar } 8
+    $script:dscBtnMotor = Dsc-Boton 'ACTUALIZAR MOTOR' 394 528 150 26 { Dsc-Actualizar } 8
 
-    $f.Controls.AddRange(@($cerrar, $marco, $pegar, $script:dscBtnVideo, $script:dscBtnAudio) + $script:dscBtnCal + @($car, $bCar, $bAbr, $script:dscBtnGo, $barra, $mlog, $script:dscBtnMotor))
+    $f.Controls.AddRange(@($cerrar, $marco, $pegar, $script:dscBtnVideo, $script:dscBtnAudio) + $script:dscBtnCal + @($car, $bCar, $bAbr, $script:dscBtnGo, $barra, $script:dscTabLog, $script:dscTabLista, $mlog, $mlis, $script:dscBtnMotor))
 
     # dibujo de la ventana: borde rojo, título con glitch y etiquetas
     $f.Add_Paint({ Dsc-Pintar-Ventana $_.Graphics })
@@ -15925,14 +16304,18 @@ function Mostrar-Descargador {
     $f.Add_MouseUp({ $script:dscArrastre = $null })
     $f.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $script:vDsc.Hide() } })
     # cerrar = esconder: la descarga sigue y al volver a abrirla se ve cómo va
-    $f.Add_FormClosing({ if ($_.CloseReason -eq 'UserClosing') { $_.Cancel = $true; $script:vDsc.Hide() } })
+    # (salvo al cerrar el panel: entonces Dsc-Cerrar-Todo la cierra de verdad)
+    $f.Add_FormClosing({ if ($_.CloseReason -eq 'UserClosing' -and -not $script:dscSaliendo) { $_.Cancel = $true; $script:vDsc.Hide() } })
 
     Escalar $f
+    $lb.ItemHeight = [int](18 * $script:K)   # Escalar no cambia el alto de las filas
     # al lado del panel, donde quepa
     $wa = [System.Windows.Forms.Screen]::FromControl($form).WorkingArea
     $x = if ($form.Right + $f.Width + 8 -le $wa.Right) { $form.Right + 8 } else { [Math]::Max($wa.Left, $form.Left - $f.Width - 8) }
     $f.Location = New-Object System.Drawing.Point($x, [Math]::Max($wa.Top, [Math]::Min($form.Top, $wa.Bottom - $f.Height)))
     $script:vDsc = $f
+    Dsc-Pestana 'consola'
+    if ($script:dsc.Canciones) { Sp-Refrescar-Lista }
     $f.Show()
 
     Dsc-Log 'c00lgui video downl0ader v1' 'rojo'
@@ -15944,7 +16327,9 @@ function Mostrar-Descargador {
         $mb = 0; foreach ($p in $faltan) { $mb += $p.Mb }
         $boton = $(if ($script:dsc.SinYt) { 'INSTALAR MOTOR' } else { 'COMPLETAR MOTOR' })
         Dsc-Log ("Falta parte del motor ({0}). Pulsa {1}: se descarga de GitHub (~{2} MB) y se comprueba su huella." -f (($faltan | ForEach-Object { $_.Nombre }) -join ', '), $boton, $mb)
-    } else { Dsc-Log 'Pega un enlace de YouTube (o de otra web) y dale a DESCARGAR.' }
+    } else {
+        Dsc-Log 'Pega un enlace de YouTube (vídeo o playlist), de Spotify (playlist, álbum o canción) o de otra web y dale a DESCARGAR.'
+    }
     # si hay un enlace copiado, se pone solo
     try { $t = [System.Windows.Forms.Clipboard]::GetText().Trim(); if ($t -match '^https?://\S+$') { $url.Text = $t; Dsc-Log 'enlace del portapapeles puesto.' 'gris' } } catch {}
     Dsc-Glitch 600
@@ -15953,24 +16338,24 @@ function Mostrar-Descargador {
 function Dsc-Pintar-Ventana($g) {
     $g.ScaleTransform($script:K, $script:K)
     $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
-    $rojo = (C 255 0 0)
+    $rojo = (TC 255)
     $pen = New-Object System.Drawing.Pen($rojo, 2); $g.DrawRectangle($pen, 1, 1, $DscW - 2, $DscH - 2); $pen.Dispose()
-    $pen = New-Object System.Drawing.Pen((C 90 0 0), 1); $g.DrawLine($pen, 12, 46, $DscW - 12, 46); $g.DrawLine($pen, 12, 428, $DscW - 12, 428); $pen.Dispose()
-    # título: c00lgui con glitch (letras que cambian y capas rojas desplazadas)
+    $pen = New-Object System.Drawing.Pen((TC 90), 1); $g.DrawLine($pen, 12, 46, $DscW - 12, 46); $g.DrawLine($pen, 12, 522, $DscW - 12, 522); $pen.Dispose()
+    # título: el nombre del personaje con glitch (letras que cambian y capas desplazadas)
     $d = $script:dsc
-    $txt = 'c00lgui'; $dx = 0
+    $nombre = Tema-Nombre; $txt = $nombre; $dx = 0
     if ($d -and [Environment]::TickCount -lt $d.GlitchHasta) {
         $ch = $txt.ToCharArray(); $raras = '#@$%01!?/\'
         for ($i = 0; $i -lt $ch.Length; $i++) { if ($Rnd.Next(4) -eq 0) { $ch[$i] = $raras[$Rnd.Next($raras.Length)] } }
         $txt = -join $ch; $dx = $Rnd.Next(-3, 4)
     }
-    $ft = FntP('Arial Black', 20)
-    $sombra = New-Object System.Drawing.SolidBrush((C 90 0 0)); $br = New-Object System.Drawing.SolidBrush($rojo)
-    $g.DrawString($txt, $ft, $sombra, 14 + 2 + $dx, 7 + 2)
-    $g.DrawString($txt, $ft, $br, 14 + $dx, 7)
-    $wt = $g.MeasureString('c00lgui', $ft).Width
+    $tn = Tema-Fuente-Nombre $g $nombre ($DscW - 190); $ft = $tn[0]; $ty = $tn[1]
+    $sombra = New-Object System.Drawing.SolidBrush((TC 90)); $br = New-Object System.Drawing.SolidBrush($rojo)
+    $g.DrawString($txt, $ft, $sombra, 14 + 2 + $dx, $ty + 2)
+    $g.DrawString($txt, $ft, $br, 14 + $dx, $ty)
+    $wt = $g.MeasureString($nombre, $ft).Width
     $fs = FntP('Arial', 8, [System.Drawing.FontStyle]::Bold)
-    $os = New-Object System.Drawing.SolidBrush((C 140 0 0))
+    $os = New-Object System.Drawing.SolidBrush((TC 140))
     $g.DrawString('video downl0ader', $fs, $os, 14 + $wt, 23)
     # etiquetas de cada fila
     $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold)
@@ -15979,8 +16364,8 @@ function Dsc-Pintar-Ventana($g) {
     $fp = FntP('Arial', 7.5)
     $nota = if ($script:aj.DscModo -eq 'audio') { 'audio: siempre la mejor' } else { 'MÁX puede ser 4K (pesa más)' }
     $g.DrawString($nota, $fp, $gris, 368, 139)
-    if ($d) { $g.DrawString([string]$d.Motor, $fp, $gris, 14, 439) }
-    foreach ($o in @($ft, $fs, $fe, $fp, $sombra, $br, $os, $gris)) { $o.Dispose() }
+    if ($d) { $g.DrawString([string]$d.Motor, $fp, $gris, 14, 533) }
+    foreach ($o in @($fs, $fe, $fp, $sombra, $br, $os, $gris)) { $o.Dispose() }
 }
 function Dsc-Pintar-Barra($g) {
     $g.ScaleTransform($script:K, $script:K)
@@ -16007,23 +16392,35 @@ function Dsc-Pintar-Barra($g) {
             }
         }
         'actualizar' { $estado = 'ACTUALIZANDO MOTOR...' }
+        'spotify' {
+            $n = $(if ($d.Canciones) { $d.Canciones.Count } else { 0 })
+            $que = switch ($d.SpPaso) { 'lista' { 'LEYENDO LA LISTA...' } 'bajar' { $(if ($d.Got -lt 0) { 'BUSCANDO' } else { 'BAJANDO' }) } 'etiquetar' { 'PONIENDO DATOS' } default { 'SIGUIENTE...' } }
+            $estado = $(if ($n) { "SPOTIFY  ·  CANCIÓN $([Math]::Min($d.SpI + 1, $n))/$n  ·  $que" } else { "SPOTIFY  ·  $que" })
+        }
         default {
             $estado = switch ($d.Fase) { 'listo' { 'COMPLETADO' } 'error' { 'ERROR' } 'cancelado' { 'CANCELADO' } default { $(if ($d.SinYt) { 'MOTOR NO INSTALADO' } else { 'LISTO' }) } }
         }
     }
     $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold)
-    $rojo = New-Object System.Drawing.SolidBrush((C 255 0 0))
+    $rojo = New-Object System.Drawing.SolidBrush((TC 255))
     $g.DrawString($estado, $fe, $rojo, 0, 0)
     # la barra
     $y = 18; $h = 22
     $g.FillRectangle([System.Drawing.Brushes]::Black, 0, $y, $w, $h)
     $pct = [Math]::Max(0.0, [Math]::Min(1.0, [double]$d.Pct))
     $ocupada = ($d.Trabajo -in @('bajar', 'actualizar')) -and ($d.Got -lt 0 -or $procesando)
+    if ($d.Trabajo -eq 'spotify') {
+        # la barra es la lista entera: canciones hechas + lo que lleva la actual
+        $n = $(if ($d.Canciones) { $d.Canciones.Count } else { 0 })
+        $act = $(if ($d.SpPaso -eq 'bajar' -and $d.Got -ge 0) { [Math]::Min(1.0, [double]$d.Pct) } elseif ($d.SpPaso -eq 'etiquetar') { 1.0 } else { 0.0 })
+        $pct = $(if ($n) { [Math]::Min(1.0, ($d.SpI + $act) / $n) } else { 0.0 })
+        $ocupada = ($d.SpPaso -eq 'lista')
+    }
     if ($ocupada -and -not $script:aj.Epilepsia) {
         # sin porcentaje (conectando, uniendo, convirtiendo): rayas rojas que avanzan despacio
         $g.SetClip((New-Object System.Drawing.RectangleF(0, $y, $w, $h)))
         $desp = ([Environment]::TickCount / 40) % 24
-        $raya = New-Object System.Drawing.SolidBrush((C 120 0 0))
+        $raya = New-Object System.Drawing.SolidBrush((TC 120))
         for ($x = -24; $x -lt $w + 24; $x += 24) {
             $pts = [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF(($x + $desp), $y)), (New-Object System.Drawing.PointF(($x + $desp + 12), $y)),
                 (New-Object System.Drawing.PointF(($x + $desp + 12 - $h), ($y + $h))), (New-Object System.Drawing.PointF(($x + $desp - $h), ($y + $h))))
@@ -16032,10 +16429,10 @@ function Dsc-Pintar-Barra($g) {
         $raya.Dispose(); $g.ResetClip()
     } elseif ($pct -gt 0) {
         $ancho = [float]($w * $pct)
-        $deg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF(0, $y, [Math]::Max(1.0, $ancho), $h)), (C 110 0 0), (C 255 20 20), [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal)
+        $deg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF(0, $y, [Math]::Max(1.0, $ancho), $h)), (TC 110), (TCL 20), [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal)
         $g.FillRectangle($deg, [float]0, [float]$y, $ancho, [float]$h); $deg.Dispose()
     }
-    $pen = New-Object System.Drawing.Pen((C 255 0 0), 1); $g.DrawRectangle($pen, 0, $y, $w - 1, $h); $pen.Dispose()
+    $pen = New-Object System.Drawing.Pen((TC 255), 1); $g.DrawRectangle($pen, 0, $y, $w - 1, $h); $pen.Dispose()
     # porcentaje en el centro
     $fb = FntP('Arial Black', 10)
     $tp = if ($d.Trabajo -and -not $ocupada) { '{0:0}%' -f ($pct * 100) } elseif ($d.Fase -eq 'listo' -and -not $d.Trabajo) { '100%' } else { '' }
@@ -16062,6 +16459,2906 @@ function Dsc-Pintar-Barra($g) {
         $fmt.Dispose()
     }
     foreach ($o in @($fe, $rojo, $fb, $fp, $gris)) { $o.Dispose() }
+}
+
+# ================= REPRODUCTOR DE MÚSICA (c00lgui music play3r) =================
+# Ventana propia con la estética de c00lgui (como el descargador; usa Dsc-Boton y Dsc-Marcar). Se abre con el botón
+# "Música" (Abrir = 'c00lgui:musica', lo intercepta Lanzar) o desde Ajustes > Reproductor de música.
+# BIBLIOTECA = una carpeta (por defecto Música\c00lgui; se cambia con CAMBIAR). Cada subcarpeta (y sus subcarpetas) sale
+# a la izquierda como una lista; "TODA LA MÚSICA" = todo. Formatos: mp3, m4a, aac, wav, wma, flac (OGG no: MediaPlayer no lo abre).
+# Título y artista salen del nombre del archivo ("Artista - Título.mp3", como los guarda el descargador); la portada, de la
+# imagen que lleva el MP3 dentro (Mus-Leer-Portada lee el ID3) o de cover.jpg / folder.jpg de su carpeta.
+# Reproducción con un MediaPlayer ($script:musMp); $musTimer (250 ms) mira cuándo acaba cada canción (sin eventos).
+# Cola: al tocar una canción, la lista que se ve pasa a ser la cola ($mus.Cola) y $mus.Orden es el orden (barajado si ALEATORIO).
+# REPETIR: todas / una / no. Mientras suena, la música de las skins se calla (sus *-Musica-On miran $script:musSonando)
+# y vuelve al pausar (Mus-Devolver-Skin). Ajustes MusCarpeta, MusVolumen, MusAleatorio, MusRepetir, MusUltCarpeta.
+$MusExt = @('.mp3', '.m4a', '.aac', '.wav', '.wma', '.flac')
+$MusW = 760; $MusH = 480
+$script:vMus = $null; $script:mus = $null; $script:musMp = $null; $script:musSonando = $false; $script:musSaliendo = $false; $script:musArrastre = $null
+$musTimer = New-Object System.Windows.Forms.Timer; $musTimer.Interval = 250
+# (un error no para el timer: si no, la música dejaría de pasar de canción; queda apuntado en $script:musError)
+$musTimer.Add_Tick({ try { Mus-Tick } catch { $script:musError = "$_ (línea $($_.InvocationInfo.ScriptLineNumber))" } })
+
+function Mus-Carpeta {
+    $c = [string]$script:aj.MusCarpeta
+    if ($c -and (Test-Path -LiteralPath $c)) { return $c }
+    $c = Join-Path ([Environment]::GetFolderPath('MyMusic')) 'c00lgui'
+    try { New-Item -ItemType Directory -Force $c | Out-Null } catch {}
+    return $c
+}
+# "Artista - Título [id de YouTube].mp3" -> título y artista
+function Mus-Datos($archivo) {
+    $n = [IO.Path]::GetFileNameWithoutExtension($archivo)
+    $n = $n -replace '\s*\[[A-Za-z0-9_-]{11}\]$', ''
+    $n = $n -replace '^\d{1,3}\s*[-.]\s+', ''
+    $i = $n.IndexOf(' - ')
+    if ($i -gt 0) { return @($n.Substring($i + 3).Trim(), $n.Substring(0, $i).Trim()) }
+    return @($n.Trim(), '')
+}
+function Mus-Contiene($texto, $q) { return ([string]$texto).IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+
+# ---------- biblioteca ----------
+function Mus-Escanear {
+    $m = $script:mus; $raiz = (Mus-Carpeta).TrimEnd('\'); $m.Raiz = $raiz
+    $todas = New-Object System.Collections.ArrayList
+    $archivos = @(Get-ChildItem -LiteralPath $raiz -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $MusExt -contains $_.Extension.ToLower() } | Sort-Object DirectoryName, Name)
+    foreach ($a in $archivos) {
+        $dt = Mus-Datos $a.Name
+        [void]$todas.Add(@{ Ruta = $a.FullName; Titulo = $dt[0]; Artista = $dt[1]; Dir = $a.DirectoryName; Rel = $a.DirectoryName.Substring($raiz.Length).TrimStart('\'); Ticks = $a.LastWriteTimeUtc.Ticks })
+    }
+    $m.Todas = $todas
+    foreach ($c in $todas) { Mus-Ana-Pedir $c }   # se analizan poco a poco, en otro proceso
+    # carpetas en forma de árbol (cada una con cuántas canciones tiene, contando las de dentro)
+    $carps = New-Object System.Collections.ArrayList
+    [void]$carps.Add(@{ Ruta = $raiz; Nombre = 'TODA LA MÚSICA'; Nivel = 0; N = $todas.Count })
+    Mus-Rama $raiz 1 $carps
+    $m.Carpetas = $carps
+    if (-not $m.Sel -or -not (Test-Path -LiteralPath $m.Sel) -or -not $m.Sel.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) {
+        $ult = [string]$script:aj.MusUltCarpeta
+        $m.Sel = $(if ($ult -and (Test-Path -LiteralPath (Join-Path $raiz $ult))) { Join-Path $raiz $ult } else { $raiz })
+    }
+    Mus-Refrescar-Carpetas; Mus-Filtrar
+    if ($script:vMus -and -not $script:vMus.IsDisposed) { $script:musRuta.Text = '  ' + $raiz; $script:vMus.Invalidate() }
+}
+function Mus-Rama($dir, $nivel, $carps) {
+    foreach ($d in @(Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue | Sort-Object Name)) {
+        $pre = $d.FullName + '\'
+        $n = 0; foreach ($c in $script:mus.Todas) { if ($c.Ruta.StartsWith($pre, [StringComparison]::OrdinalIgnoreCase)) { $n++ } }
+        [void]$carps.Add(@{ Ruta = $d.FullName; Nombre = $d.Name; Nivel = $nivel; N = $n })
+        Mus-Rama $d.FullName ($nivel + 1) $carps
+    }
+}
+# canciones de la carpeta elegida (y sus subcarpetas) que coinciden con BUSCAR
+function Mus-Filtrar {
+    $m = $script:mus; if (-not $m.Todas) { return }
+    $pre = $m.Sel.TrimEnd('\') + '\'; $q = $(if ($script:musBuscar) { $script:musBuscar.Text.Trim() } else { '' })
+    $v = New-Object System.Collections.ArrayList
+    foreach ($c in $m.Todas) {
+        if (-not $c.Ruta.StartsWith($pre, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if ($q -and -not (Mus-Contiene $c.Titulo $q) -and -not (Mus-Contiene $c.Artista $q) -and -not (Mus-Contiene $c.Rel $q)) { continue }
+        [void]$v.Add($c)
+    }
+    $m.Vista = $v
+    $lb = $script:musLista; if (-not $lb -or $lb.IsDisposed) { return }
+    $lb.BeginUpdate(); $lb.Items.Clear()
+    if ($v.Count) { for ($i = 0; $i -lt $v.Count; $i++) { [void]$lb.Items.Add($i) } } else { [void]$lb.Items.Add(-1) }
+    $lb.EndUpdate()
+}
+function Mus-Refrescar-Carpetas {
+    $lb = $script:musCarps; if (-not $lb -or $lb.IsDisposed) { return }
+    $lb.BeginUpdate(); $lb.Items.Clear(); for ($i = 0; $i -lt $script:mus.Carpetas.Count; $i++) { [void]$lb.Items.Add($i) }; $lb.EndUpdate()
+}
+# las descargas (Spotify, audio) que terminan en la biblioteca salen solas
+function Mus-Refrescar-Si-Abierto { try { if ($script:vMus -and -not $script:vMus.IsDisposed -and $script:mus) { Mus-Escanear } } catch {} }
+
+# ---------- portada (imagen dentro del MP3: marco APIC de la etiqueta ID3v2) ----------
+function Mus-Leer-Portada($ruta) {
+    try {
+        $fs = [System.IO.File]::OpenRead($ruta)
+        try {
+            $h = New-Object byte[] 10
+            if ($fs.Read($h, 0, 10) -lt 10 -or $h[0] -ne 0x49 -or $h[1] -ne 0x44 -or $h[2] -ne 0x33) { return $null }   # "ID3"
+            $ver = $h[3]
+            $tam = ([int]$h[6] -shl 21) -bor ([int]$h[7] -shl 14) -bor ([int]$h[8] -shl 7) -bor [int]$h[9]
+            if ($tam -le 0 -or $tam -gt 30MB) { return $null }
+            $buf = New-Object byte[] $tam; $leido = 0
+            while ($leido -lt $tam) { $n = $fs.Read($buf, $leido, $tam - $leido); if ($n -le 0) { break }; $leido += $n }
+        } finally { $fs.Dispose() }
+        $p = 0
+        if ($h[5] -band 0x40) {   # cabecera extendida
+            if ($ver -ge 4) { $p = ([int]$buf[0] -shl 21) -bor ([int]$buf[1] -shl 14) -bor ([int]$buf[2] -shl 7) -bor [int]$buf[3] }
+            else { $p = 4 + (([int]$buf[0] -shl 24) -bor ([int]$buf[1] -shl 16) -bor ([int]$buf[2] -shl 8) -bor [int]$buf[3]) }
+        }
+        while ($p + 10 -le $leido) {
+            if ($buf[$p] -eq 0) { break }
+            $id = [System.Text.Encoding]::ASCII.GetString($buf, $p, 4)
+            $fsz = $(if ($ver -ge 4) { ([int]$buf[$p + 4] -shl 21) -bor ([int]$buf[$p + 5] -shl 14) -bor ([int]$buf[$p + 6] -shl 7) -bor [int]$buf[$p + 7] }
+                     else { ([int]$buf[$p + 4] -shl 24) -bor ([int]$buf[$p + 5] -shl 16) -bor ([int]$buf[$p + 6] -shl 8) -bor [int]$buf[$p + 7] })
+            if ($fsz -le 0 -or $p + 10 + $fsz -gt $leido) { break }
+            if ($id -eq 'APIC') {
+                $q = $p + 10; $enc = $buf[$q]; $q++
+                while ($q -lt $leido -and $buf[$q] -ne 0) { $q++ }; $q++   # tipo (image/jpeg)
+                $q++                                                       # qué imagen es (portada...)
+                if ($enc -eq 1 -or $enc -eq 2) { while ($q + 1 -lt $leido -and -not ($buf[$q] -eq 0 -and $buf[$q + 1] -eq 0)) { $q += 2 }; $q += 2 }
+                else { while ($q -lt $leido -and $buf[$q] -ne 0) { $q++ }; $q++ }
+                $len = $p + 10 + $fsz - $q
+                if ($len -le 0) { return $null }
+                $ms = New-Object System.IO.MemoryStream($buf, $q, $len)
+                $img = [System.Drawing.Image]::FromStream($ms)
+                $bmp = New-Object System.Drawing.Bitmap($img, 192, 192)
+                $img.Dispose(); $ms.Dispose()
+                return $bmp
+            }
+            $p += 10 + $fsz
+        }
+    } catch {}
+    return $null
+}
+function Mus-Cargar-Portada($c) {
+    $m = $script:mus
+    if ($m.Portada) { $m.Portada.Dispose(); $m.Portada = $null }
+    $img = Mus-Leer-Portada $c.Ruta
+    if (-not $img) {
+        foreach ($n in @('cover.jpg', 'folder.jpg', 'portada.jpg', 'cover.png', 'portada.png')) {
+            $r = Join-Path $c.Dir $n
+            if (Test-Path -LiteralPath $r) { try { $t = [System.Drawing.Image]::FromFile($r); $img = New-Object System.Drawing.Bitmap($t, 192, 192); $t.Dispose() } catch {}; break }
+        }
+    }
+    $m.Portada = $img
+}
+
+# ---------- reproducción ----------
+function Mus-Mp {
+    if (-not $script:musMp) { $script:musMp = New-Object System.Windows.Media.MediaPlayer }
+    return $script:musMp
+}
+# ruta -> file:/// (con UriBuilder, para que un "#" en el nombre no se tome como un trozo de la dirección)
+function Mus-Uri($ruta) { $ub = New-Object System.UriBuilder; $ub.Scheme = 'file'; $ub.Host = ''; $ub.Path = $ruta; return $ub.Uri }
+function Mus-Hacer-Orden($primero) {
+    # OJO [int]: "Mus-Hacer-Orden -1" llega como texto, y '-1' -ge 0 da VERDADERO (compara como texto y se salta el guion)
+    $primero = [int]$primero
+    $m = $script:mus; $n = $m.Cola.Count
+    $idx = @(0..($n - 1))
+    if ($script:aj.MusAleatorio) {
+        $idx = @($idx | Sort-Object { $Rnd.Next() })
+        if ($primero -ge 0) { $idx = @($primero) + @($idx | Where-Object { $_ -ne $primero }) }
+        if ([int]$script:aj.MusFundido -lt 0) { $idx = Mus-Orden-Automix $idx; $script:musOrdenViejo = $false }   # AUTOMIX + ALEATORIO = aleatorio que encadena ritmos
+        $m.Pos = 0
+    } else { $m.Pos = [Math]::Max(0, [int]$primero) }
+    $m.Orden = $idx
+}
+# Aleatorio con AUTOMIX: después de cada canción, una al azar entre las 3 que mejor encajan de ritmo (±6 %, contando
+# doble/mitad) con el tempo que lleva la mezcla (la que entra se pone al tempo de la que sale, así que el tempo se
+# mantiene mientras encajen). Si no encaja ninguna, la siguiente del barajado y el tempo empieza de nuevo.
+# Solo mira las 80 siguientes del barajado (así no es lento con muchas canciones y sigue habiendo variedad).
+function Mus-Orden-Automix($idx) {
+    $m = $script:mus; $idx = @($idx); if ($idx.Count -lt 3) { return $idx }
+    $bpm = @{}
+    foreach ($j in $idx) { $i = Mus-Info $m.Cola[$j]; $bpm[$j] = $(if ($i -and $i.Ok -and $i.Conf -ge 2.5 -and $i.Bpm -gt 0) { [double]$i.Bpm } else { [double]::NaN }) }
+    $res = New-Object System.Collections.ArrayList; [void]$res.Add($idx[0])
+    $resto = New-Object System.Collections.ArrayList; foreach ($j in $idx[1..($idx.Count - 1)]) { [void]$resto.Add($j) }
+    $t = $bpm[$idx[0]]
+    if (-not [double]::IsNaN($t) -and $m.Actual -and $script:musMp -and $m.Cola[$idx[0]].Ruta -eq $m.Actual.Ruta) { try { $t *= $script:musMp.SpeedRatio } catch {} }
+    while ($resto.Count) {
+        $elegido = -1
+        if (-not [double]::IsNaN($t)) {
+            $cands = New-Object System.Collections.ArrayList
+            $lim = [Math]::Min($resto.Count, 80)
+            for ($q = 0; $q -lt $lim; $q++) {
+                $b = $bpm[$resto[$q]]; if ([double]::IsNaN($b)) { continue }
+                $d = 9.0; foreach ($k in @(0.5, 1.0, 2.0)) { $dd = [Math]::Abs($t / ($b * $k) - 1); if ($dd -lt $d) { $d = $dd } }
+                if ($d -le 0.06) { [void]$cands.Add(@{ Q = $q; D = $d }) }
+            }
+            if ($cands.Count) { $mejores = @($cands | Sort-Object { $_.D }); $elegido = $mejores[$Rnd.Next([Math]::Min(3, $mejores.Count))].Q }
+        }
+        if ($elegido -lt 0) { $elegido = 0; $t = $bpm[$resto[0]] }
+        [void]$res.Add($resto[$elegido]); $resto.RemoveAt($elegido)
+    }
+    return @($res)
+}
+# si han llegado datos nuevos del análisis, se vuelve a ordenar lo que queda por sonar. Se intenta al acabar la cola
+# de análisis y al empezar cada canción (no mientras se prepara una mezcla: cambiaría la siguiente)
+$script:musOrdenViejo = $false
+function Mus-Reordenar-Resto {
+    $m = $script:mus
+    if (-not $script:musOrdenViejo -or -not $m -or -not $m.Orden -or -not $m.Actual -or -not $script:aj.MusAleatorio -or [int]$script:aj.MusFundido -ge 0) { return }
+    if ($m.Plan -or $m.Pos + 2 -ge $m.Orden.Count) { return }
+    $script:musOrdenViejo = $false
+    $hecho = @($m.Orden[0..$m.Pos]); $resto = @($m.Orden[($m.Pos + 1)..($m.Orden.Count - 1)])
+    $nuevo = @(Mus-Orden-Automix (@($m.Orden[$m.Pos]) + $resto))
+    $m.Orden = @($hecho) + @($nuevo[1..($nuevo.Count - 1)])
+}
+function Mus-Tocar-Lista($lista, $empezar) {
+    $m = $script:mus
+    if (-not $lista -or $lista.Count -eq 0) { Mus-Aviso 'No hay canciones en esta carpeta.'; return }
+    $m.Cola = @($lista); $m.Fallos = 0
+    Mus-Hacer-Orden $empezar
+    Mus-Tocar-Pos
+}
+# $fundeMs > 0 = fundido (como el crossfade de Spotify): la que suena pasa a $script:musMpSale y va bajando
+# mientras la nueva entra desde volumen 0 en otro reproductor (Mus-Tick mueve los dos volúmenes).
+# $pre = reproductor que Automix ya dejó abierto, en su golpe y a su velocidad: el play va lo primero (el momento importa)
+function Mus-Tocar-Pos($fundeMs = 0, $pre = $null) {
+    if ($pre) { $pre.Play() }
+    $m = $script:mus
+    $c = $m.Cola[$m.Orden[$m.Pos]]
+    Mus-Cortar-Fundido
+    if (-not $pre) { Mus-Soltar-Pre }
+    $m.Mix = $null; $m.Plan = $null
+    if ($fundeMs -gt 0 -and $script:musMp) {
+        $m.VolSale = Mus-Vol $m.Actual
+        $script:musMpSale = $script:musMp; $script:musMp = $null
+        $m.FundeT0 = [Environment]::TickCount; $m.FundeMs = [Math]::Max(500, [int]$fundeMs); $musTimer.Interval = 50
+    }
+    if ($pre) { $script:musMp = $pre; $script:musMpPre = $null; $mp = $pre }
+    else {
+        $mp = Mus-Mp
+        try {
+            if (-not $script:musMpSale) { $mp.Stop() }
+            $mp.Open((Mus-Uri $c.Ruta))
+            if ($mp.SpeedRatio -ne 1.0) { $mp.SpeedRatio = 1.0 }   # (Automix pudo dejarla más rápida o más lenta)
+            $mp.Volume = $(if ($script:musMpSale) { 0.0 } else { Mus-Vol $c }); $mp.Play()
+        } catch { Mus-Cortar-Fundido; Mus-Aviso "No se puede abrir: $($c.Titulo)"; return }
+        if ($script:musMpSale) { $ini = Mus-Sil 'ini' $c.Ruta; if ($ini -gt 0.15) { try { $mp.Position = [TimeSpan]::FromSeconds($ini - 0.1) } catch {} } }
+    }
+    try { Mus-Reordenar-Resto } catch {}
+    # datos de esta y de la siguiente, los primeros de la cola
+    $px = Mus-Proxima; if ($px) { Mus-Ana-Pedir $px $true }; Mus-Ana-Pedir $c $true
+    $m.Actual = $c; $m.T0 = [Environment]::TickCount; $m.Dur = 0.0; $m.UltPos = -1.0; $m.UltPosT = [Environment]::TickCount
+    $script:musSonando = $true; Mus-Callar-Skins
+    Mus-Cargar-Portada $c
+    Mus-Estado
+    if ($script:musLista) { $script:musLista.Invalidate() }
+    Dsc-Avisar-Panel ("♪ Ahora suena: {0}{1}" -f $c.Titulo, $(if ($c.Artista) { ' — ' + $c.Artista } else { '' }))
+    $musTimer.Start()
+}
+# ---------- análisis de las canciones: volumen (LUFS), silencios y ritmo (BPM y golpes) ----------
+# Lo hace OTRO proceso de PowerShell (sin ventana, prioridad baja) con el ffmpeg del descargador: se le pasa
+# una ruta (base64) por la entrada y contesta "C00LANA|ruta|lufs;ini;fin;dur;bpm;conf;bpmIni;gIni;bpmFin;gFin".
+# Se guarda en musica.cache (ruta|fecha del archivo|datos) para no repetir. Sin ffmpeg no hay datos y todo
+# funciona igual (sin igualar volumen, Automix pasa a fundido normal y el fundido no se salta silencios).
+# El C# (en $MusAnaCs) decodifica a 11025 Hz mono, mide silencios (-45 dBFS), saca la envolvente de ataques
+# (flujo espectral, FFT 512), el tempo por autocorrelación (70-200 BPM, preferencia suave por 120) y la
+# rejilla de golpes cerca del principio y del final. Probado: ritmos de 92/128/140 BPM salen a ±0.3 BPM.
+$MusCache = Join-Path $Raiz 'musica.cache'
+$script:musInfo = @{}; $script:musInfoCargada = $false
+$script:musAnaCola = New-Object System.Collections.ArrayList; $script:musAnaEnCurso = $null; $script:musAnaP = $null; $script:musAnaIn = $null
+$MusAnaCs = @'
+using System; using System.IO; using System.Diagnostics; using System.Text.RegularExpressions; using System.Globalization;
+public static class C00lAna {
+    const int SR = 11025, N = 512, H = 128;
+    static CultureInfo IC = CultureInfo.InvariantCulture;
+    static void Fft(double[] re, double[] im) {
+        int n = re.Length;
+        for (int i = 1, j = 0; i < n; i++) { int bit = n >> 1; for (; (j & bit) != 0; bit >>= 1) j ^= bit; j ^= bit;
+            if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+        for (int len = 2; len <= n; len <<= 1) {
+            double a = -2 * Math.PI / len, wr = Math.Cos(a), wi = Math.Sin(a);
+            for (int i = 0; i < n; i += len) { double cr = 1, ci = 0;
+                for (int k = 0; k < len / 2; k++) {
+                    int u = i + k, v = i + k + len / 2;
+                    double xr = re[v] * cr - im[v] * ci, xi = re[v] * ci + im[v] * cr;
+                    re[v] = re[u] - xr; im[v] = im[u] - xi; re[u] += xr; im[u] += xi;
+                    double nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } }
+    }
+    static double Interp(float[] r, double t) { int i = (int)t; if (i < 0 || i + 1 >= r.Length) return 0; double f = t - i; return r[i] * (1 - f) + r[i + 1] * f; }
+    // busca periodo (cerca de L) y fase que mejor encajan con los golpes entre los fotogramas fa y fb
+    static void Rejilla(float[] r, double L, int fa, int fb, out double Lb, out double fase) {
+        Lb = L; fase = 0; double best = -1;
+        for (double Lr = L * 0.97; Lr <= L * 1.03; Lr += 0.02) {
+            for (double ph = 0; ph < Lr; ph += 0.25) {
+                double s = 0; int c = 0;
+                for (double t = fa + ph; t < fb; t += Lr) { s += Interp(r, t); c++; }
+                if (c > 3) { s /= c; if (s > best) { best = s; Lb = Lr; fase = fa + ph; } } } }
+    }
+    public static string Analizar(string ff, string ruta) {
+        var psi = new ProcessStartInfo(ff, "-hide_banner -nostats -i \"" + ruta + "\" -filter_complex \"[0:a]asplit=2[a][b];[a]ebur128=framelog=quiet[e];[e]anullsink;[b]aresample=11025,aformat=sample_fmts=s16:channel_layouts=mono[o]\" -map \"[o]\" -f s16le -");
+        psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
+        var p = Process.Start(psi);
+        try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch {}
+        var err = p.StandardError.ReadToEndAsync();
+        var ms = new MemoryStream(); p.StandardOutput.BaseStream.CopyTo(ms); p.WaitForExit();
+        double lufs = double.NaN;
+        foreach (Match m in Regex.Matches(err.Result, @"I:\s+(-?[\d.]+) LUFS")) lufs = double.Parse(m.Groups[1].Value, IC);
+        byte[] b = ms.ToArray(); int n = b.Length / 2;
+        if (n < SR * 3) return "";
+        float[] x = new float[n]; for (int i = 0; i < n; i++) x[i] = BitConverter.ToInt16(b, 2 * i) / 32768f;
+        double dur = (double)n / SR;
+        // silencios: ventanas de 10 ms por debajo de -45 dBFS
+        int w = SR / 100, nw = n / w, first = -1, last = -1; double thr = Math.Pow(10, -45 / 20.0);
+        for (int k = 0; k < nw; k++) { double s = 0; for (int i = k * w; i < (k + 1) * w; i++) s += x[i] * x[i];
+            if (Math.Sqrt(s / w) > thr) { if (first < 0) first = k; last = k; } }
+        if (first < 0) return "";
+        double ini = first * 0.01, fin = Math.Max(0, dur - (last + 1) * 0.01);
+        // envolvente de ataques: flujo espectral (FFT 512, salto 128 = 86 fotogramas por segundo)
+        int nf = (n - N) / H; double fps = (double)SR / H;
+        float[] env = new float[nf]; double[] prev = new double[N / 2], re = new double[N], im = new double[N], win = new double[N];
+        for (int i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (N - 1));
+        int maxBin = (int)(5000.0 * N / SR);
+        for (int f = 0; f < nf; f++) {
+            int o = f * H; for (int i = 0; i < N; i++) { re[i] = x[o + i] * win[i]; im[i] = 0; }
+            Fft(re, im); double flux = 0;
+            for (int k = 1; k < maxBin; k++) { double mg = Math.Log(1 + 100 * Math.Sqrt(re[k] * re[k] + im[k] * im[k])); double d = mg - prev[k]; if (d > 0) flux += d; prev[k] = mg; }
+            env[f] = (float)flux; }
+        // se quita la media local (medio segundo) y se queda lo positivo
+        int mw = (int)(fps / 2); float[] r = new float[nf]; double acc = 0;
+        for (int i = 0; i < nf; i++) { acc += env[i]; if (i >= mw) acc -= env[i - mw]; double mean = acc / Math.Min(i + 1, mw); r[i] = (float)Math.Max(0, env[i] - mean); }
+        // tempo: autocorrelación entre 70 y 200 BPM, con preferencia suave por ~120
+        int Lmin = (int)Math.Floor(60 * fps / 200), Lmax = (int)Math.Ceiling(60 * fps / 70);
+        double[] ac = new double[Lmax + 2]; double sumAc = 0;
+        for (int L = Lmin - 1; L <= Lmax + 1; L++) { double s = 0; for (int i = 0; i + L < nf; i++) s += r[i] * r[i + L]; ac[L] = s / (nf - L); if (L >= Lmin && L <= Lmax) sumAc += ac[L]; }
+        int bestL = Lmin; double bestW = -1;
+        for (int L = Lmin; L <= Lmax; L++) { double bpm = 60 * fps / L; double o2 = Math.Log(bpm / 120.0, 2); double wv = ac[L] * Math.Exp(-0.5 * o2 * o2); if (wv > bestW) { bestW = wv; bestL = L; } }
+        double a1 = ac[bestL - 1], a2 = ac[bestL], a3 = ac[bestL + 1], den = a1 - 2 * a2 + a3;
+        double Lf = bestL + (Math.Abs(den) > 1e-12 ? 0.5 * (a1 - a3) / den : 0);
+        double conf = a2 / (sumAc / (Lmax - Lmin + 1));
+        double bpmG = 60 * fps / Lf;
+        // rejilla de golpes cerca del principio (20 s tras el silencio) y del final (30 s antes del silencio)
+        double t0 = N / 2.0 / SR;   // un fotograma f "suena" en f*H/SR + t0
+        int fa = (int)(ini * fps), fb = Math.Min(nf - 1, (int)((ini + 20) * fps));
+        double L1, ph1; Rejilla(r, Lf, fa, fb, out L1, out ph1);
+        int fc = Math.Max(0, (int)((dur - fin - 30) * fps)), fd = Math.Min(nf - 1, (int)((dur - fin) * fps));
+        double L2, ph2; Rejilla(r, Lf, fc, fd, out L2, out ph2);
+        double gIni = ph1 / fps + t0; while (gIni - L1 / fps >= ini - 0.05) gIni -= L1 / fps;   // el primer golpe tras el silencio
+        double gFin = ph2 / fps + t0;
+        return string.Join(";", new string[] { double.IsNaN(lufs) ? "" : lufs.ToString("0.0", IC), ini.ToString("0.00", IC), fin.ToString("0.00", IC), dur.ToString("0.00", IC),
+            bpmG.ToString("0.00", IC), conf.ToString("0.00", IC), (60 * fps / L1).ToString("0.00", IC), gIni.ToString("0.000", IC), (60 * fps / L2).ToString("0.00", IC), gFin.ToString("0.000", IC) });
+    }
+}
+'@
+$MusAnaBucle = @'
+param([string]$ff)
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+try { [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal' } catch {}
+Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'c00lgui_analizador.cs')))
+while ($true) {
+    $l = [Console]::In.ReadLine(); if ($null -eq $l) { break }
+    $l = $l -replace '[^A-Za-z0-9+/=]', ''   # la primera línea puede llegar con la marca BOM delante
+    $r = ''
+    try { $r = [C00lAna]::Analizar($ff, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($l))) } catch { $r = '' }
+    [Console]::Out.WriteLine("C00LANA|$l|$r"); [Console]::Out.Flush()
+}
+'@
+$musAnaTimer = New-Object System.Windows.Forms.Timer; $musAnaTimer.Interval = 300
+$musAnaTimer.Add_Tick({ try { Mus-Ana-Tick } catch {} })
+function Mus-Num($s) { $v = 0.0; if ([double]::TryParse([string]$s, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$v)) { return $v }; return [double]::NaN }
+function Mus-Info-Leer($ticks, $datos) {
+    $d = ([string]$datos).Split(';')
+    if ($d.Count -lt 10) { return @{ Ticks = [long]$ticks; Ok = $false } }
+    return @{ Ticks = [long]$ticks; Ok = $true; Lufs = (Mus-Num $d[0]); Ini = (Mus-Num $d[1]); Fin = (Mus-Num $d[2]); Dur = (Mus-Num $d[3]); Bpm = (Mus-Num $d[4])
+        Conf = (Mus-Num $d[5]); BpmIni = (Mus-Num $d[6]); GIni = (Mus-Num $d[7]); BpmFin = (Mus-Num $d[8]); GFin = (Mus-Num $d[9]) }
+}
+function Mus-Cargar-Cache {
+    if ($script:musInfoCargada) { return }; $script:musInfoCargada = $true
+    if (-not (Test-Path -LiteralPath $MusCache)) { return }
+    $lineas = @(Get-Content -LiteralPath $MusCache -Encoding UTF8 -ErrorAction SilentlyContinue)
+    $ult = @{}
+    foreach ($l in $lineas) { $p = $l.Split('|'); if ($p.Count -lt 3) { continue }; $script:musInfo[$p[0]] = Mus-Info-Leer $p[1] $p[2]; $ult[$p[0]] = $l }
+    # si se ha llenado de líneas repetidas (archivos que cambiaron), se reescribe con la última de cada uno
+    if ($lineas.Count -gt $ult.Count * 2 + 50) { try { [IO.File]::WriteAllLines($MusCache, [string[]]@($ult.Values), (New-Object System.Text.UTF8Encoding($false))) } catch {} }
+}
+# datos de una canción (solo si son de esta versión del archivo)
+function Mus-Info($c) {
+    if (-not $c) { return $null }
+    $i = $script:musInfo[$c.Ruta]
+    if ($i -and $c.Ticks -and $i.Ticks -ne $c.Ticks) { return $null }
+    return $i
+}
+# segundos de silencio al principio ('ini', con tope de 5 s por si una intro muy suave parece silencio) o al final ('fin')
+function Mus-Sil($tipo, $ruta) {
+    $i = $script:musInfo[$ruta]; if (-not $i -or -not $i.Ok) { return 0.0 }
+    $v = $(if ($tipo -eq 'ini') { [Math]::Min(5.0, $i.Ini) } else { $i.Fin })
+    if ([double]::IsNaN($v)) { return 0.0 }; return $v
+}
+# igualar volumen (como Spotify): todas a -14 LUFS. Solo se baja: MediaPlayer no pasa de 1.0
+function Mus-Gan($c) {
+    if (-not $script:aj.MusIgualar) { return 1.0 }
+    $i = Mus-Info $c; if (-not $i -or -not $i.Ok -or [double]::IsNaN($i.Lufs)) { return 1.0 }
+    return [Math]::Pow(10, [Math]::Min(0.0, -14.0 - $i.Lufs) / 20)
+}
+function Mus-Vol($c) { return ($script:aj.MusVolumen / 100.0) * (Mus-Gan $c) }
+function Mus-Ana-Pedir($c, $urgente = $false) {
+    if (-not $c) { return }
+    Mus-Cargar-Cache
+    if (Mus-Info $c) { return }
+    if ($script:musAnaEnCurso -and $script:musAnaEnCurso.C.Ruta -eq $c.Ruta) { return }
+    for ($i = $script:musAnaCola.Count - 1; $i -ge 0; $i--) { if ($script:musAnaCola[$i].Ruta -eq $c.Ruta) { if (-not $urgente) { return }; $script:musAnaCola.RemoveAt($i) } }
+    if ($urgente) { $script:musAnaCola.Insert(0, $c) } else { [void]$script:musAnaCola.Add($c) }
+    $musAnaTimer.Start()
+}
+function Mus-Ana-Proceso {
+    if ($script:musAnaP -and -not $script:musAnaP.HasExited) { return $true }
+    $ff = (Dsc-Motor).ff; if (-not $ff) { return $false }
+    try {
+        $f = Join-Path $env:TEMP 'c00lgui_analizador.ps1'
+        [IO.File]::WriteAllText((Join-Path $env:TEMP 'c00lgui_analizador.cs'), $MusAnaCs, (New-Object System.Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText($f, $MusAnaBucle, (New-Object System.Text.UTF8Encoding($true)))
+        $psi = New-Object System.Diagnostics.ProcessStartInfo('powershell.exe', "-NoProfile -ExecutionPolicy Bypass -File `"$f`" `"$ff`"")
+        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+        $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+        $script:musAnaP = [System.Diagnostics.Process]::Start($psi)
+        $script:musAnaIn = New-Object System.IO.StreamWriter($script:musAnaP.StandardInput.BaseStream, (New-Object System.Text.UTF8Encoding($false)))
+        $script:musAnaIn.AutoFlush = $true
+        return $true
+    } catch { $script:musAnaP = $null; return $false }
+}
+function Mus-Ana-Guardar($c, $datos) {
+    $ticks = $(if ($c.Ticks) { $c.Ticks } else { 0 })
+    $script:musInfo[$c.Ruta] = Mus-Info-Leer $ticks $datos; $script:musOrdenViejo = $true
+    try { [IO.File]::AppendAllText($MusCache, "$($c.Ruta)|$ticks|$datos`r`n", (New-Object System.Text.UTF8Encoding($false))) } catch {}
+}
+function Mus-Ana-Pendientes { return $script:musAnaCola.Count + $(if ($script:musAnaEnCurso) { 1 } else { 0 }) }
+function Mus-Ana-Tick {
+    $e = $script:musAnaEnCurso
+    if ($e) {
+        if ($e.Leer.IsCompleted) {
+            $l = $null; try { $l = $e.Leer.Result } catch {}
+            $datos = ''
+            if ($l -and $l.StartsWith('C00LANA|')) { $p = $l.Split('|'); if ($p.Count -ge 3) { $datos = $p[2] } }
+            elseif ($null -eq $l) { $script:musAnaP = $null }   # el proceso se cerró: la siguiente lanza otro
+            Mus-Ana-Guardar $e.C $datos; $script:musAnaEnCurso = $null
+        } elseif ([Environment]::TickCount - $e.Desde -gt 60000) {
+            try { $script:musAnaP.Kill() } catch {}; $script:musAnaP = $null
+            Mus-Ana-Guardar $e.C ''; $script:musAnaEnCurso = $null
+        } else { return }
+    }
+    while ($script:musAnaCola.Count -and (Mus-Info $script:musAnaCola[0])) { $script:musAnaCola.RemoveAt(0) }
+    if ($script:musAnaCola.Count -eq 0) { $musAnaTimer.Stop(); Mus-Ana-Repintar; try { Mus-Reordenar-Resto } catch {}; return }
+    if (-not (Mus-Ana-Proceso)) { $script:musAnaCola.Clear(); $musAnaTimer.Stop(); Mus-Ana-Repintar; return }
+    $c = $script:musAnaCola[0]; $script:musAnaCola.RemoveAt(0)
+    try {
+        $script:musAnaIn.WriteLine([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($c.Ruta)))
+        $script:musAnaEnCurso = @{ C = $c; Leer = $script:musAnaP.StandardOutput.ReadLineAsync(); Desde = [Environment]::TickCount }
+    } catch { $script:musAnaP = $null; [void]$script:musAnaCola.Insert(0, $c) }
+    Mus-Ana-Repintar
+}
+function Mus-Ana-Repintar { if ($script:vMus -and -not $script:vMus.IsDisposed -and $script:vMus.Visible) { $script:vMus.Invalidate() } }
+function Mus-Ana-Parar {
+    $musAnaTimer.Stop(); $script:musAnaCola.Clear(); $script:musAnaEnCurso = $null
+    if ($script:musAnaP) { try { if (-not $script:musAnaP.HasExited) { $script:musAnaP.Kill() } } catch {}; $script:musAnaP = $null }
+}
+
+# ---------- Automix: mezcla al ritmo, como un DJ ----------
+# Con los datos del análisis: si las dos canciones tienen pulso claro (conf >= 2.5) y tempos parecidos
+# (±6 %, contando el doble/la mitad), la que entra se prepara en pausa en su primer golpe y a la velocidad
+# que iguala su tempo con la que sale (MediaPlayer cambia la velocidad SIN cambiar el tono), y se le da al
+# play justo para que su golpe caiga en un golpe de la que sale. Mezcla de 16 golpes (8 si es lenta).
+# Medido: Play() tarda ~20 ms en sonar (~122 ms si la velocidad no es 1) y es muy regular; se aprende sobre la
+# marcha. A los 0.7 s se mide el desfase y se corrige con UN salto (cuesta ~30 ms) mientras la nueva aún suena
+# bajito. NO se cambia la velocidad en marcha: cada cambio para el sonido ~115 ms. Si no se puede, fundido de 8 s.
+$script:musLat1 = 0.020; $script:musLatRate = 0.122; $script:musMpPre = $null
+$musLanzaTimer = New-Object System.Windows.Forms.Timer; $musLanzaTimer.Interval = 10
+$musLanzaTimer.Add_Tick({ try { Mus-Lanzar-Mezcla } catch { $musLanzaTimer.Stop() } })
+function Mus-Soltar-Pre {
+    $musLanzaTimer.Stop()
+    if ($script:musMpPre) { try { $script:musMpPre.Stop(); $script:musMpPre.Close() } catch {}; $script:musMpPre = $null }
+}
+function Mus-Plan($px, $finReal) {
+    $pl = @{ Sig = $(if ($px) { $px.Ruta } else { '' }); Modo = 'fundido' }
+    if (-not $px) { return $pl }
+    $a = Mus-Info $script:mus.Actual; $b = Mus-Info $px
+    if (-not $a -or -not $b -or -not $a.Ok -or -not $b.Ok) { return $pl }
+    if ($a.Conf -lt 2.5 -or $b.Conf -lt 2.5 -or [double]::IsNaN($a.GFin) -or [double]::IsNaN($b.GIni) -or -not ($a.BpmFin -gt 0) -or -not ($b.BpmIni -gt 0)) { return $pl }
+    $r1 = 1.0; try { $r1 = $script:musMp.SpeedRatio } catch {}
+    $tOut = $a.BpmFin * $r1
+    $k = 1.0; $ratio = 9.0
+    foreach ($kk in @(0.5, 1.0, 2.0)) { $rq = $tOut / ($b.BpmIni * $kk); if ([Math]::Abs($rq - 1) -lt [Math]::Abs($ratio - 1)) { $ratio = $rq; $k = $kk } }
+    if ([Math]::Abs($ratio - 1) -gt 0.06) { return $pl }
+    $pOut = 60.0 / $a.BpmFin; $pIn = 60.0 / ($b.BpmIni * $k)
+    $fin = [Math]::Min($finReal, $a.Dur - $a.Fin)
+    $golpes = 16; if ($golpes * $pOut / $r1 -gt 14) { $golpes = 8 }
+    $s = $a.GFin + [Math]::Floor(($fin - $golpes * $pOut - $a.GFin) / $pOut) * $pOut
+    if ($s -lt 10) { return $pl }
+    $pl.Modo = 'ritmo'; $pl.S = $s; $pl.X = $b.GIni; $pl.Rate = $ratio; $pl.Pout = $pOut; $pl.Pin = $pIn; $pl.GOut = $a.GFin; $pl.GIn = $b.GIni
+    $pl.Ms = [int]($golpes * $pOut / $r1 * 1000); $pl.Golpes = $golpes; $pl.Bpm = $tOut; $pl.Hecho = $false; $pl.Situada = $false
+    return $pl
+}
+# devuelve $true si ya se encarga él (y Mus-Tick no tiene que hacer nada más en este tick)
+function Mus-Automix($m, $mp, $pos, $finReal) {
+    if ($pos -lt $finReal - 40) { return $false }
+    $px = Mus-Proxima
+    $sig = $(if ($px) { $px.Ruta } else { '' })
+    if (-not $m.Plan -or $m.Plan.Sig -ne $sig) { Mus-Soltar-Pre; $m.Plan = Mus-Plan $px $finReal }
+    $pl = $m.Plan
+    if ($pl.Modo -eq 'ritmo' -and -not $pl.Hecho -and $pos -gt $pl.S + 0.3) { Mus-Soltar-Pre; $pl.Modo = 'fundido' }   # ya pasó el momento (saltaron al final)
+    if ($pl.Modo -ne 'ritmo') {
+        $fs = 8
+        if ($finReal -gt ($fs * 2 + 5) -and $pos -ge $finReal - $fs) { Mus-Siguiente $true ([int]([Math]::Max(0.5, $finReal - $pos) * 1000)); return $true }
+        return $false
+    }
+    if ($pl.Hecho) { return $false }
+    if ($musLanzaTimer.Enabled) { return $true }
+    $r1 = 1.0; try { $r1 = $mp.SpeedRatio } catch {}
+    if ($pos -ge $pl.S - 6) { $musTimer.Interval = 50 }
+    if (-not $script:musMpPre -and $pos -ge $pl.S - 6) {
+        try {
+            $pre = New-Object System.Windows.Media.MediaPlayer; $pre.Open((Mus-Uri $px.Ruta)); $pre.Volume = 0.0
+            if ([Math]::Abs($pl.Rate - 1) -gt 0.0005) { $pre.SpeedRatio = $pl.Rate }
+            $pre.Pause(); $script:musMpPre = $pre
+        } catch { $pl.Modo = 'fundido'; return $false }
+    }
+    if ($script:musMpPre -and -not $pl.Situada -and $pos -ge $pl.S - 2) { try { $script:musMpPre.Position = [TimeSpan]::FromSeconds($pl.X) } catch {}; $pl.Situada = $true }
+    if ($script:musMpPre -and $pl.Situada) {
+        $lat = $(if ([Math]::Abs($pl.Rate - 1) -gt 0.0005) { $script:musLatRate } else { $script:musLat1 })
+        $falta = ($pl.S - $pos) / $r1 - $lat   # segundos de reloj hasta darle al play
+        if ($falta -le 0.075) {
+            if ($falta -gt 0.012) { $musLanzaTimer.Interval = [Math]::Max(1, [int]($falta * 1000)); $musLanzaTimer.Start() } else { Mus-Lanzar-Mezcla }
+            return $true
+        }
+    }
+    return $false
+}
+function Mus-Lanzar-Mezcla {
+    $musLanzaTimer.Stop()
+    $m = $script:mus; $pl = $m.Plan; $pre = $script:musMpPre
+    if (-not $pl -or -not $pre -or -not $script:musSonando -or $pl.Hecho) { return }
+    $px = Mus-Proxima
+    if (-not $px -or $px.Ruta -ne $pl.Sig) { Mus-Soltar-Pre; $pl.Modo = 'fundido'; return }
+    $pl.Hecho = $true
+    Mus-Siguiente $true $pl.Ms $pre
+    $m.Mix = @{ Plan = $pl; T = [Environment]::TickCount; Corr = 0; Errores = New-Object System.Collections.ArrayList; Fin = $false }
+}
+# a los 0.7 s de empezar la mezcla: cuánto se han desviado los golpes, y un salto para corregirlo
+function Mus-Mix-Fase($m, $mp, $ahora) {
+    $x = $m.Mix; if ($x.Fin -or $ahora - $x.T -lt 700) { return }
+    $pl = $x.Plan; $sa = $script:musMpSale; if (-not $sa) { $x.Fin = $true; return }
+    try { $pOut = $sa.Position.TotalSeconds; $pIn = $mp.Position.TotalSeconds; $rr = $mp.SpeedRatio } catch { $x.Fin = $true; return }
+    $d = ($pIn - $pl.GIn) / $pl.Pin - ($pOut - $pl.GOut) / $pl.Pout
+    $err = ($d - [Math]::Round($d)) * $pl.Pin   # segundos de la canción nueva (+ = va adelantada)
+    [void]$x.Errores.Add([int][Math]::Round($err * 1000))
+    if ($x.Corr -eq 0) {
+        # aprende cuánto tarda de verdad en arrancar (adelantada = se le dio al play demasiado pronto)
+        if ([Math]::Abs($rr - 1) -gt 0.0005) { $script:musLatRate = [Math]::Max(0.0, [Math]::Min(0.3, $script:musLatRate - $err / $rr * 0.5)) }
+        else { $script:musLat1 = [Math]::Max(0.0, [Math]::Min(0.3, $script:musLat1 - $err * 0.5)) }
+    }
+    if ([Math]::Abs($err) -gt 0.012 -and $x.Corr -lt 2) { try { $mp.Position = [TimeSpan]::FromSeconds($pIn - $err + 0.03 * $rr) } catch {}; $x.Corr++; $x.T = $ahora }
+    else { $x.Fin = $true }
+}
+# la que va después de la actual (para medir su silencio del principio); $null si no se sabe
+function Mus-Proxima {
+    $m = $script:mus; if (-not $m.Cola -or -not $m.Orden) { return $null }
+    if ($m.Pos + 1 -lt $m.Orden.Count) { return $m.Cola[$m.Orden[$m.Pos + 1]] }
+    if ($script:aj.MusRepetir -eq 'todas' -and -not $script:aj.MusAleatorio) { return $m.Cola[$m.Orden[0]] }
+    return $null
+}
+# acaba el fundido de golpe: fuera la que salía y la nueva a su volumen
+function Mus-Cortar-Fundido {
+    if ($script:musMpSale) { try { $script:musMpSale.Stop(); $script:musMpSale.Close() } catch {}; $script:musMpSale = $null }
+    if ($script:musMp -and $script:mus) { try { $script:musMp.Volume = Mus-Vol $script:mus.Actual } catch {} }
+    if ($script:mus -and $script:mus.Mix) { $script:mus.Mix.Fin = $true }
+    $musTimer.Interval = 250
+}
+function Mus-Fundido {
+    $script:aj.MusFundido = switch ([int]$script:aj.MusFundido) { 0 { 3 } 3 { 6 } 6 { 9 } 9 { 12 } 12 { -1 } default { 0 } }   # -1 = AUTOMIX
+    Guardar-Ajustes
+    # al entrar en AUTOMIX (o salir) con ALEATORIO, se vuelve a barajar: la que suena sigue sonando
+    $m = $script:mus
+    if ($script:aj.MusAleatorio -and $m -and $m.Cola -and $m.Actual -and [int]$script:aj.MusFundido -in @(-1, 0)) { $act = $m.Orden[$m.Pos]; Mus-Hacer-Orden $act }
+    Mus-Estado
+}
+function Mus-Igualar { $script:aj.MusIgualar = -not $script:aj.MusIgualar; Guardar-Ajustes; Mus-Estado }
+function Mus-Play-Pausa {
+    $m = $script:mus; $mp = $script:musMp
+    if (-not $m.Actual -or -not $mp) {
+        # nada cargado: la canción elegida en la lista, o la carpeta entera desde el principio
+        $i = $(if ($script:musLista -and $script:musLista.SelectedIndex -ge 0) { [int]$script:musLista.SelectedItem } else { -1 })
+        Mus-Tocar-Lista $m.Vista $i; return
+    }
+    if ($script:musSonando) { Mus-Cortar-Fundido; $mp.Pause(); $script:musSonando = $false; Mus-Devolver-Skin }
+    else { $mp.Play(); $script:musSonando = $true; $m.T0 = [Environment]::TickCount; $m.UltPosT = [Environment]::TickCount; Mus-Callar-Skins; $musTimer.Start() }
+    Mus-Estado
+}
+function Mus-Parar {
+    Mus-Cortar-Fundido
+    if ($script:musMp) { try { $script:musMp.Stop() } catch {} }
+    $script:musSonando = $false; Mus-Devolver-Skin; Mus-Estado
+}
+function Mus-Siguiente($auto, $fundeMs = 0, $pre = $null) {
+    $m = $script:mus; if (-not $m.Cola) { return }
+    $m.Pos++
+    if ($m.Pos -ge $m.Orden.Count) {
+        if ($auto -and $script:aj.MusRepetir -eq 'no') { $m.Pos = $m.Orden.Count - 1; Mus-Parar; if ($script:musMp) { $script:musMp.Position = [TimeSpan]::Zero }; return }
+        # vuelta a empezar (barajando otra vez si va en aleatorio)
+        if ($script:aj.MusAleatorio) { Mus-Hacer-Orden -1 } else { $m.Pos = 0 }
+    }
+    Mus-Tocar-Pos $fundeMs $pre
+}
+function Mus-Anterior {
+    $m = $script:mus; if (-not $m.Cola) { return }
+    if ($script:musMp -and $script:musMp.Position.TotalSeconds -gt 3) { Mus-Cortar-Fundido; Mus-Soltar-Pre; if ($script:mus) { $script:mus.Plan = $null }; $script:musMp.Position = [TimeSpan]::Zero; return }
+    $m.Pos--
+    if ($m.Pos -lt 0) { $m.Pos = $(if ($script:aj.MusRepetir -eq 'todas') { $m.Orden.Count - 1 } else { 0 }) }
+    Mus-Tocar-Pos
+}
+function Mus-Fin-Cancion {
+    if ($script:aj.MusRepetir -eq 'una') { $script:musMp.Position = [TimeSpan]::Zero; $script:musMp.Play(); $script:mus.UltPos = -1.0; return }
+    Mus-Siguiente $true
+}
+function Mus-Aleatorio {
+    $script:aj.MusAleatorio = -not $script:aj.MusAleatorio; Guardar-Ajustes
+    $m = $script:mus
+    # la que suena sigue sonando; el resto se baraja (o vuelve a su orden)
+    if ($m.Cola -and $m.Actual) { $act = $m.Orden[$m.Pos]; Mus-Hacer-Orden $act }
+    Mus-Estado
+}
+function Mus-Repetir {
+    $script:aj.MusRepetir = switch ($script:aj.MusRepetir) { 'todas' { 'una' } 'una' { 'no' } default { 'todas' } }
+    Guardar-Ajustes; Mus-Estado
+}
+function Mus-Aviso($texto) {
+    if (-not $script:mus) { return }
+    $script:mus.Aviso = $texto; $script:mus.AvisoHasta = [Environment]::TickCount + 4000
+    if ($script:vMus -and -not $script:vMus.IsDisposed) { $script:vMus.Invalidate() }
+    $musTimer.Start()
+}
+function Mus-Tick {
+    $m = $script:mus; $mp = $script:musMp
+    if (-not $m -or -not $mp -or -not $m.Actual) { if (-not $m -or [Environment]::TickCount -gt $m.AvisoHasta) { $musTimer.Stop() }; return }
+    $ahora = [Environment]::TickCount
+    if ($script:musMpSale) {
+        # MediaPlayer.Volume es amplitud lineal (medido: 0.5 = -6 dB, 0.1 = -20 dB) y el oído va en decibelios.
+        # La que sale baja en línea recta en dB (-28 dB al final: se nota bajar todo el rato, no solo al final);
+        # la que entra sube algo más deprisa que un seno para que el total no baje más de ~3 dB a mitad del cruce.
+        $p = ($ahora - $m.FundeT0) / [double]$m.FundeMs
+        if ($p -ge 1) { Mus-Cortar-Fundido }
+        else {
+            try { $script:musMpSale.Volume = $m.VolSale * [Math]::Pow(10, -28 * $p / 20); $mp.Volume = (Mus-Vol $m.Actual) * [Math]::Pow([Math]::Sin($p * [Math]::PI / 2), 0.7) } catch {}
+            if ($m.Mix -and -not $m.Mix.Fin) { Mus-Mix-Fase $m $mp $ahora }
+        }
+    } elseif ($script:musSonando) {
+        # volumen igualado: si cambia (llegan los datos, o se toca IGUALAR) va hacia él poco a poco
+        $obj = Mus-Vol $m.Actual; $cur = $mp.Volume
+        if ([Math]::Abs($obj - $cur) -gt 0.003) { $mp.Volume = $(if ([Math]::Abs($obj - $cur) -lt 0.01) { $obj } else { $cur + ($obj - $cur) * 0.3 }) }
+    }
+    if ($script:musSonando) {
+        $dur = $mp.NaturalDuration
+        if ($dur.HasTimeSpan) {
+            $m.Dur = $dur.TimeSpan.TotalSeconds; $m.Fallos = 0
+            $pos = $mp.Position.TotalSeconds
+            if ($pos -ne $m.UltPos) { $m.UltPos = $pos; $m.UltPosT = $ahora }
+            # fundido: a falta de MusFundido segundos de MÚSICA (sin el silencio del final) empieza la siguiente
+            # (no con REPETIR UNA, ni en la última con REPETIR NO)
+            $fs = [int]$script:aj.MusFundido
+            $finReal = $m.Dur - (Mus-Sil 'fin' $m.Actual.Ruta)
+            # AUTOMIX (-1): Mus-Automix decide (al ritmo, o fundido de 8 s si no se puede)
+            if ($fs -ne 0 -and -not $script:musMpSale -and $script:aj.MusRepetir -ne 'una' -and $pos -lt $m.Dur - 0.5) {
+                $ultima = ($m.Pos + 1 -ge $m.Orden.Count) -and $script:aj.MusRepetir -eq 'no'
+                if (-not $ultima) {
+                    if ($fs -lt 0) { if (Mus-Automix $m $mp $pos $finReal) { return } }
+                    elseif ($finReal -gt ($fs * 2 + 5) -and $pos -ge $finReal - $fs) { Mus-Siguiente $true ([int]([Math]::Max(0.5, $finReal - $pos) * 1000)); return }
+                }
+            }
+            # se acaba: llega al final, o se queda quieta casi al final
+            if ($m.Dur -gt 0 -and ($pos -ge $m.Dur - 0.3 -or ($pos -ge $m.Dur - 2 -and $ahora - $m.UltPosT -gt 1200))) { Mus-Fin-Cancion; return }
+        } elseif ($ahora - $m.T0 -gt 8000) {
+            # 8 s sin poder abrirla: a la siguiente (si fallan todas, se para)
+            $m.Fallos++
+            Mus-Aviso "No se puede reproducir: $($m.Actual.Titulo)"
+            if ($m.Fallos -ge $m.Cola.Count) { Mus-Parar; return }
+            Mus-Siguiente $true; return
+        }
+    }
+    $vivo = $script:vMus -and -not $script:vMus.IsDisposed -and $script:vMus.Visible
+    if ($vivo -and $script:musBarra) { $script:musBarra.Invalidate() }
+    if ($m.Aviso -and $ahora -gt $m.AvisoHasta) { $m.Aviso = ''; if ($vivo) { $script:vMus.Invalidate() } }
+}
+
+# ---------- la música de las skins se calla mientras suena el reproductor ----------
+function Mus-Callar-Skins {
+    foreach ($f in @('Gran-Musica-Off', 'Teto-Musica-Off', 'Tetra-Musica-Off', 'Wg-Musica-Off', 'Pr-Musica-Off', 'Vv-Musica-Off', 'Ag-Musica-Off',
+            'Mk-Musica-Off', 'Tb-Musica-Off', 'Ar-Musica-Off', 'Sh-Musica-Off', 'Vl-Musica-Off', 'Ky-Musica-Off')) { try { & $f } catch {} }
+}
+function Mus-Devolver-Skin {
+    if (-not $script:aj.Sonido -or $script:transicion -or $script:musSonando) { return }
+    try {
+        switch ($script:skin.Estilo) {
+            'gran' { Gran-Musica-On $true } 'pop' { Tetra-Musica-On } 'clima' { Wg-Musica-On } 'pintor' { Pr-Musica-On }
+            'arana' { Vv-Musica-On } 'lobo' { Ag-Musica-On } 'historia' { Mk-Musica-On } 'baka' { Tb-Musica-On }
+            'mago' { Ar-Musica-On } 'sfoth' { Sh-Musica-On } 'ojo' { Vl-Musica-On }
+            'punk' { if ($script:ky) { Ky-Poner-Musica $KyEscenas[$script:ky.Escena].Musica 0 } }
+        }   # (Teto vuelve sola: su Teto-Tick la pone si no suena)
+    } catch {}
+}
+
+# ---------- la ventana ----------
+function Mus-Estado {
+    if (-not $script:vMus -or $script:vMus.IsDisposed) { return }
+    $script:musBtnPlay.Text = $(if ($script:musSonando) { '❚❚' } else { '▶' })
+    Dsc-Marcar $script:musBtnAle ([bool]$script:aj.MusAleatorio)
+    $script:musBtnRep.Text = switch ($script:aj.MusRepetir) { 'una' { 'REPETIR: UNA' } 'no' { 'REPETIR: NO' } default { 'REPETIR: TODAS' } }
+    Dsc-Marcar $script:musBtnRep ($script:aj.MusRepetir -ne 'no')
+    $fs = [int]$script:aj.MusFundido
+    $script:musBtnFun.Text = $(if ($fs -lt 0) { 'AUTOMIX' } elseif ($fs -gt 0) { "FUNDIDO: $fs s" } else { 'FUNDIDO: NO' })
+    Dsc-Marcar $script:musBtnFun ($fs -ne 0)
+    $script:musBtnIgu.Text = $(if ($script:aj.MusIgualar) { 'VOL. IGUAL: SÍ' } else { 'VOL. IGUAL: NO' })
+    Dsc-Marcar $script:musBtnIgu ([bool]$script:aj.MusIgualar)
+    $script:vMus.Invalidate(); if ($script:musBarra) { $script:musBarra.Invalidate() }; if ($script:musVol) { $script:musVol.Invalidate() }
+}
+function Mus-Cambiar-Carpeta {
+    $fb = New-Object System.Windows.Forms.FolderBrowserDialog
+    $fb.Description = 'Carpeta de tu música (sus subcarpetas serán tus listas)'; $fb.SelectedPath = (Mus-Carpeta)
+    if ($fb.ShowDialog($script:vMus) -eq 'OK') { $script:aj.MusCarpeta = $fb.SelectedPath; $script:aj.MusUltCarpeta = ''; Guardar-Ajustes; $script:mus.Sel = ''; Mus-Escanear }
+    $fb.Dispose()
+}
+# el descargador guarda directamente en la carpeta elegida, en MP3
+function Mus-Bajar-Aqui {
+    $script:aj.DscCarpeta = $script:mus.Sel; $script:aj.DscModo = 'audio'; Guardar-Ajustes
+    Mostrar-Descargador; Dsc-Estado
+    Dsc-Log "las descargas irán a tu música: $($script:mus.Sel) (en MP3). Las de Spotify, en una subcarpeta con el nombre de la lista."
+}
+function Mus-Volumen-Raton($x) {
+    $v = [int][Math]::Round([Math]::Max(0.0, [Math]::Min(1.0, $x / [double]$script:musVol.ClientSize.Width)) * 100)
+    $script:aj.MusVolumen = $v
+    if ($script:musMp -and -not $script:musMpSale) { $script:musMp.Volume = Mus-Vol $script:mus.Actual }
+    $script:musVol.Invalidate()
+}
+
+function Mostrar-Reproductor {
+    if (-not $script:mus) { $script:mus = @{ Todas = $null; Carpetas = $null; Vista = $null; Sel = ''; Cola = $null; Orden = $null; Pos = 0; Actual = $null; Portada = $null; Dur = 0.0; Aviso = ''; AvisoHasta = 0; Fallos = 0 } }
+    if ($script:vMus -and -not $script:vMus.IsDisposed) { $script:vMus.Show(); $script:vMus.Activate(); Mus-Escanear; Mus-Estado; return }
+    $f = New-Object System.Windows.Forms.Form
+    $f.Text = 'c00lgui music play3r'; $f.FormBorderStyle = 'None'; $f.ShowInTaskbar = $false; $f.StartPosition = 'Manual'
+    $f.BackColor = [System.Drawing.Color]::Black; $f.ForeColor = [System.Drawing.Color]::White; $f.Font = Fnt('Arial', 9)
+    $f.Owner = $form; $f.TopMost = $script:aj.Encima; $f.KeyPreview = $true
+    $f.ClientSize = New-Object System.Drawing.Size($MusW, $MusH)
+    $f.GetType().GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'Instance,NonPublic').SetValue($f, $true, $null)
+
+    $cerrar = Dsc-Boton 'X' ($MusW - 40) 10 28 28 { $script:vMus.Hide() } 10; $cerrar.ForeColor = (TC 255)
+    # biblioteca
+    $ruta = New-Object System.Windows.Forms.Label; $ruta.AutoSize = $false; $ruta.AutoEllipsis = $true; $ruta.TextAlign = 'MiddleLeft'
+    $ruta.BackColor = [System.Drawing.Color]::Black; $ruta.ForeColor = (C 200 200 200); $ruta.BorderStyle = 'FixedSingle'; $ruta.Font = Fnt('Consolas', 9)
+    $ruta.Location = New-Object System.Drawing.Point(110, 54); $ruta.Size = New-Object System.Drawing.Size(244, 28)
+    $script:musRuta = $ruta
+    $script:musBtnIgu = Dsc-Boton 'VOL. IGUAL: SÍ' 360 54 124 28 { Mus-Igualar } 8
+    $bCam = Dsc-Boton 'CAMBIAR' 490 54 80 28 { Mus-Cambiar-Carpeta }
+    $bAbr = Dsc-Boton 'ABRIR' 576 54 70 28 { $c = $(if ($script:mus.Sel) { $script:mus.Sel } else { Mus-Carpeta }); Start-Process explorer.exe -ArgumentList "`"$c`"" }
+    $bAct = Dsc-Boton 'ACTUALIZAR' 652 54 92 28 { Mus-Escanear } 8
+
+    # carpetas (izquierda)
+    $mc = New-Object System.Windows.Forms.Panel; $mc.BackColor = (TC 120)
+    $mc.Location = New-Object System.Drawing.Point(16, 110); $mc.Size = New-Object System.Drawing.Size(212, 204)
+    $lc = New-Object System.Windows.Forms.ListBox; $lc.DrawMode = 'OwnerDrawFixed'; $lc.BorderStyle = 'None'; $lc.IntegralHeight = $false
+    $lc.BackColor = (TC 8); $lc.TabStop = $false
+    $lc.Location = New-Object System.Drawing.Point(1, 1); $lc.Size = New-Object System.Drawing.Size(210, 202)
+    $lc.Add_DrawItem({ Mus-Pintar-Carpeta $_ })
+    $lc.Add_SelectedIndexChanged({
+        $i = $script:musCarps.SelectedIndex; if ($i -lt 0) { return }
+        $c = $script:mus.Carpetas[[int]$script:musCarps.Items[$i]]
+        $script:mus.Sel = $c.Ruta
+        $script:aj.MusUltCarpeta = $c.Ruta.Substring($script:mus.Raiz.Length).TrimStart('\'); Guardar-Ajustes
+        $script:musCarps.Invalidate(); Mus-Filtrar
+    })
+    $mc.Controls.Add($lc); $script:musCarps = $lc
+    $bBaj = Dsc-Boton 'BAJAR MÚSICA AQUÍ' 16 320 212 26 { Mus-Bajar-Aqui } 8
+
+    # buscar + canciones (derecha)
+    $mb = New-Object System.Windows.Forms.Panel; $mb.BackColor = (TC 255)
+    $mb.Location = New-Object System.Drawing.Point(300, 86); $mb.Size = New-Object System.Drawing.Size(444, 24)
+    $db = New-Object System.Windows.Forms.Panel; $db.BackColor = [System.Drawing.Color]::Black
+    $db.Location = New-Object System.Drawing.Point(1, 1); $db.Size = New-Object System.Drawing.Size(442, 22)
+    $tb = New-Object System.Windows.Forms.TextBox; $tb.BorderStyle = 'None'; $tb.BackColor = [System.Drawing.Color]::Black; $tb.ForeColor = [System.Drawing.Color]::White
+    $tb.Font = Fnt('Consolas', 9); $tb.Location = New-Object System.Drawing.Point(6, 4); $tb.Size = New-Object System.Drawing.Size(430, 16)
+    $tb.Add_TextChanged({ Mus-Filtrar })
+    $db.Controls.Add($tb); $mb.Controls.Add($db); $script:musBuscar = $tb
+    $ml = New-Object System.Windows.Forms.Panel; $ml.BackColor = (TC 120)
+    $ml.Location = New-Object System.Drawing.Point(236, 116); $ml.Size = New-Object System.Drawing.Size(508, 230)
+    $ls = New-Object System.Windows.Forms.ListBox; $ls.DrawMode = 'OwnerDrawFixed'; $ls.BorderStyle = 'None'; $ls.IntegralHeight = $false
+    $ls.BackColor = (TC 8); $ls.TabStop = $false
+    $ls.Location = New-Object System.Drawing.Point(1, 1); $ls.Size = New-Object System.Drawing.Size(506, 228)
+    $ls.Add_DrawItem({ Mus-Pintar-Cancion $_ })
+    $ls.Add_DoubleClick({ $i = $script:musLista.SelectedIndex; if ($i -ge 0 -and [int]$script:musLista.Items[$i] -ge 0) { Mus-Tocar-Lista $script:mus.Vista ([int]$script:musLista.Items[$i]) } })
+    $ls.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $_.SuppressKeyPress = $true; $i = $script:musLista.SelectedIndex; if ($i -ge 0 -and [int]$script:musLista.Items[$i] -ge 0) { Mus-Tocar-Lista $script:mus.Vista ([int]$script:musLista.Items[$i]) } } })
+    $ml.Controls.Add($ls); $script:musLista = $ls
+
+    # reproductor (abajo)
+    $barra = New-Object System.Windows.Forms.PictureBox; $barra.BackColor = [System.Drawing.Color]::Black; $barra.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $barra.Location = New-Object System.Drawing.Point(124, 408); $barra.Size = New-Object System.Drawing.Size(620, 26)
+    $barra.Add_Paint({ Mus-Pintar-Barra $_.Graphics })
+    $barra.Add_MouseDown({
+        $m = $script:mus
+        if ($m.Actual -and $m.Dur -gt 0 -and $script:musMp) { $script:musMp.Position = [TimeSpan]::FromSeconds($m.Dur * [Math]::Max(0.0, [Math]::Min(1.0, $_.X / [double]$script:musBarra.ClientSize.Width))); $script:musBarra.Invalidate() }
+    })
+    $script:musBarra = $barra
+    $script:musBtnAle = Dsc-Boton 'ALEATORIO' 124 440 90 28 { Mus-Aleatorio } 8
+    $bAnt = Dsc-Boton '⏮' 220 440 42 28 { Mus-Anterior } 11; $bAnt.Font = Fnt('Segoe UI Symbol', 11)
+    $script:musBtnPlay = Dsc-Boton '▶' 268 440 58 28 { Mus-Play-Pausa } 12; $script:musBtnPlay.Font = Fnt('Segoe UI Symbol', 12, [System.Drawing.FontStyle]::Bold)
+    $bSig = Dsc-Boton '⏭' 332 440 42 28 { Mus-Siguiente $false } 11; $bSig.Font = Fnt('Segoe UI Symbol', 11)
+    $script:musBtnRep = Dsc-Boton 'REPETIR: TODAS' 380 440 118 28 { Mus-Repetir } 8
+    $script:musBtnFun = Dsc-Boton 'FUNDIDO: 6 s' 504 440 104 28 { Mus-Fundido } 8
+    $vol = New-Object System.Windows.Forms.PictureBox; $vol.BackColor = [System.Drawing.Color]::Black; $vol.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $vol.Location = New-Object System.Drawing.Point(648, 446); $vol.Size = New-Object System.Drawing.Size(96, 16)
+    $vol.Add_Paint({ Mus-Pintar-Volumen $_.Graphics })
+    $vol.Add_MouseDown({ if ($_.Button -eq 'Left') { Mus-Volumen-Raton $_.X } })
+    $vol.Add_MouseMove({ if ($_.Button -eq 'Left') { Mus-Volumen-Raton $_.X } })
+    $vol.Add_MouseUp({ Guardar-Ajustes })
+    $script:musVol = $vol
+
+    $f.Controls.AddRange(@($cerrar, $ruta, $script:musBtnIgu, $bCam, $bAbr, $bAct, $mc, $bBaj, $mb, $ml, $barra, $script:musBtnAle, $bAnt, $script:musBtnPlay, $bSig, $script:musBtnRep, $script:musBtnFun, $vol))
+    $f.Add_Paint({ Mus-Pintar-Ventana $_.Graphics })
+    $f.Add_MouseDown({ if ($_.Button -eq 'Left') { $script:musArrastre = @($_.X, $_.Y) } })
+    $f.Add_MouseMove({ if ($script:musArrastre -and $_.Button -eq 'Left') { $script:vMus.Left += $_.X - $script:musArrastre[0]; $script:vMus.Top += $_.Y - $script:musArrastre[1] } })
+    $f.Add_MouseUp({ $script:musArrastre = $null })
+    # Espacio = play/pausa (salvo escribiendo en BUSCAR); Escape = esconder
+    $f.Add_KeyDown({
+        if ($_.KeyCode -eq 'Escape') { $script:vMus.Hide() }
+        elseif ($_.KeyCode -eq 'Space' -and -not $script:musBuscar.Focused) { $_.SuppressKeyPress = $true; Mus-Play-Pausa }
+    })
+    # cerrar = esconder: la música sigue sonando (salvo al cerrar el panel: Mus-Cerrar-Todo)
+    $f.Add_FormClosing({ if ($_.CloseReason -eq 'UserClosing' -and -not $script:musSaliendo) { $_.Cancel = $true; $script:vMus.Hide() } })
+
+    Escalar $f
+    $lc.ItemHeight = [int](20 * $script:K); $ls.ItemHeight = [int](20 * $script:K)
+    $script:musFnt = Fnt('Consolas', 8.5); $script:musFntB = Fnt('Arial', 9, [System.Drawing.FontStyle]::Bold)
+    $wa = [System.Windows.Forms.Screen]::FromControl($form).WorkingArea
+    $x = if ($form.Right + $f.Width + 8 -le $wa.Right) { $form.Right + 8 } else { [Math]::Max($wa.Left, $form.Left - $f.Width - 8) }
+    $f.Location = New-Object System.Drawing.Point($x, [Math]::Max($wa.Top, [Math]::Min($form.Top, $wa.Bottom - $f.Height)))
+    $script:vMus = $f
+    Mus-Escanear
+    # que se vea elegida la carpeta de la última vez
+    for ($i = 0; $i -lt $script:mus.Carpetas.Count; $i++) { if ($script:mus.Carpetas[$i].Ruta -eq $script:mus.Sel) { $lc.SelectedIndex = $i; break } }
+    Mus-Estado
+    $f.Show()
+}
+function Mus-Cerrar-Todo {
+    $musTimer.Stop()
+    if ($script:musMpSale) { try { $script:musMpSale.Stop(); $script:musMpSale.Close() } catch {}; $script:musMpSale = $null }
+    if ($script:musMp) { try { $script:musMp.Stop(); $script:musMp.Close() } catch {}; $script:musMp = $null }
+    Mus-Soltar-Pre; Mus-Ana-Parar
+    $script:musSonando = $false
+    if ($script:vMus -and -not $script:vMus.IsDisposed) { $script:musSaliendo = $true; try { $script:vMus.Close(); $script:vMus.Dispose() } catch {} }
+}
+
+# ---------- dibujo ----------
+function Mus-Pintar-Ventana($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $rojo = (TC 255)
+    $pen = New-Object System.Drawing.Pen($rojo, 2); $g.DrawRectangle($pen, 1, 1, $MusW - 2, $MusH - 2); $pen.Dispose()
+    $pen = New-Object System.Drawing.Pen((TC 90), 1); $g.DrawLine($pen, 12, 46, $MusW - 12, 46); $g.DrawLine($pen, 12, 356, $MusW - 12, 356); $pen.Dispose()
+    $nombre = Tema-Nombre; $tn = Tema-Fuente-Nombre $g $nombre ($MusW - 190); $ft = $tn[0]; $ty = $tn[1]
+    $sombra = New-Object System.Drawing.SolidBrush((TC 90)); $br = New-Object System.Drawing.SolidBrush($rojo)
+    $g.DrawString($nombre, $ft, $sombra, 16, $ty + 2); $g.DrawString($nombre, $ft, $br, 14, $ty)
+    $wt = $g.MeasureString($nombre, $ft).Width
+    $fs = FntP('Arial', 8, [System.Drawing.FontStyle]::Bold); $os = New-Object System.Drawing.SolidBrush((TC 140))
+    $g.DrawString('music play3r', $fs, $os, 14 + $wt, 23)
+    $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold)
+    foreach ($e in @(@('BIBLIOTECA', 14, 61), @('CARPETAS', 14, 92), @('BUSCAR', 236, 90))) { $g.DrawString($e[0], $fe, $br, $e[1], $e[2]) }
+    $pend = Mus-Ana-Pendientes
+    if ($pend) { $g.DrawString("analizando: $pend", $fs, $os, 96, 94) }
+    # portada
+    $m = $script:mus
+    $rc = New-Object System.Drawing.Rectangle(16, 366, 96, 96)
+    if ($m -and $m.Portada) { $g.DrawImage($m.Portada, $rc) }
+    else {
+        $osc = New-Object System.Drawing.SolidBrush((TC 40)); $g.FillRectangle($osc, $rc); $osc.Dispose()
+        $fn = FntP('Segoe UI Symbol', 30); $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+        $g.DrawString('♪', $fn, $os, (New-Object System.Drawing.RectangleF(16, 366, 96, 96)), $sf); $fn.Dispose(); $sf.Dispose()
+    }
+    $pen = New-Object System.Drawing.Pen($rojo, 1); $g.DrawRectangle($pen, $rc); $pen.Dispose()
+    # qué suena
+    $fmt = New-Object System.Drawing.StringFormat; $fmt.Trimming = 'EllipsisCharacter'; $fmt.FormatFlags = 'NoWrap'
+    $fT = FntP('Arial Black', 12); $fA = FntP('Consolas', 9)
+    $gris = New-Object System.Drawing.SolidBrush((C 150 150 150))
+    if ($m -and $m.Aviso -and [Environment]::TickCount -lt $m.AvisoHasta) {
+        $g.DrawString($m.Aviso, $fA, $br, (New-Object System.Drawing.RectangleF(124, 370, 620, 18)), $fmt)
+    } elseif ($m -and $m.Actual) {
+        $g.DrawString($m.Actual.Titulo, $fT, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(124, 362, 620, 24)), $fmt)
+        $sub = @(); if ($m.Actual.Artista) { $sub += $m.Actual.Artista }; if ($m.Actual.Rel) { $sub += ('carpeta: ' + $m.Actual.Rel) }
+        $inf = Mus-Info $m.Actual
+        if ($inf -and $inf.Ok -and $inf.Conf -ge 2.5) {
+            $rr = 1.0; try { $rr = $script:musMp.SpeedRatio } catch {}
+            $tb = '{0:0} BPM' -f ($inf.Bpm * $rr); if ([Math]::Abs($rr - 1) -gt 0.0005) { $tb += ' ({0:+0.0;-0.0}%)' -f (($rr - 1) * 100) }
+            $sub += $tb
+        }
+        $pos = $(if ($m.Cola) { "  ·  $($m.Pos + 1)/$($m.Orden.Count)" } else { '' })
+        $g.DrawString((($sub -join '   ·   ') + $pos), $fA, $gris, (New-Object System.Drawing.RectangleF(124, 388, 620, 16)), $fmt)
+    } else {
+        $g.DrawString('nada sonando', $fT, $gris, 124, 362)
+        $g.DrawString('doble clic en una canción, o ▶ para tocar la carpeta entera', $fA, $gris, 124, 388)
+    }
+    $g.DrawString('VOL', $fe, $br, 616, 445)
+    foreach ($o in @($sombra, $br, $fs, $os, $fe, $fmt, $fT, $fA, $gris)) { $o.Dispose() }
+}
+function Mus-Pintar-Barra($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $m = $script:mus; $w = 620
+    $pos = 0.0; $dur = 0.0
+    if ($m -and $m.Actual -and $script:musMp) { try { $pos = $script:musMp.Position.TotalSeconds } catch {}; $dur = $m.Dur }
+    $pct = $(if ($dur -gt 0) { [Math]::Max(0.0, [Math]::Min(1.0, $pos / $dur)) } else { 0.0 })
+    $g.FillRectangle([System.Drawing.Brushes]::Black, 0, 2, $w, 8)
+    if ($pct -gt 0) {
+        $deg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF(0, 2, [Math]::Max(1.0, $w * $pct), 8)), (TC 110), (TCL 20), [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal)
+        $g.FillRectangle($deg, [float]0, [float]2, [float]($w * $pct), [float]8); $deg.Dispose()
+        $g.FillRectangle([System.Drawing.Brushes]::White, [float]([Math]::Min($w - 3, $w * $pct - 1)), [float]0, [float]3, [float]12)
+    }
+    $pen = New-Object System.Drawing.Pen((TC 255), 1); $g.DrawRectangle($pen, 0, 2, $w - 1, 8); $pen.Dispose()
+    $fp = FntP('Consolas', 8); $gris = New-Object System.Drawing.SolidBrush((C 170 170 170))
+    $g.DrawString((Dsc-Reloj $pos), $fp, $gris, 0, 12)
+    $tt = $(if ($dur -gt 0) { Dsc-Reloj $dur } else { '--:--' })
+    $g.DrawString($tt, $fp, $gris, $w - $g.MeasureString($tt, $fp).Width, 12)
+    $fp.Dispose(); $gris.Dispose()
+}
+function Mus-Pintar-Volumen($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $w = 96; $v = [Math]::Max(0, [Math]::Min(100, [int]$script:aj.MusVolumen)) / 100.0
+    $g.FillRectangle([System.Drawing.Brushes]::Black, 0, 4, $w, 8)
+    $br = New-Object System.Drawing.SolidBrush((TC 220)); $g.FillRectangle($br, [float]0, [float]4, [float]($w * $v), [float]8); $br.Dispose()
+    $pen = New-Object System.Drawing.Pen((TC 255), 1); $g.DrawRectangle($pen, 0, 4, $w - 1, 8); $pen.Dispose()
+    $g.FillRectangle([System.Drawing.Brushes]::White, [float]([Math]::Min($w - 3, [Math]::Max(0, $w * $v - 1))), [float]1, [float]3, [float]14)
+}
+function Mus-Pintar-Carpeta($e) {
+    if ($e.Index -lt 0) { return }
+    $m = $script:mus; $i = [int]$script:musCarps.Items[$e.Index]; if (-not $m.Carpetas -or $i -ge $m.Carpetas.Count) { return }
+    $c = $m.Carpetas[$i]; $g = $e.Graphics; $r = $e.Bounds; $K = $script:K
+    $sel = ($c.Ruta -eq $m.Sel)
+    $fondo = New-Object System.Drawing.SolidBrush($(if ($sel) { (TC 255) } else { (TC 8) })); $g.FillRectangle($fondo, $r); $fondo.Dispose()
+    $fl = [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, EndEllipsis, SingleLine, NoPrefix'
+    $fr = [System.Windows.Forms.TextFormatFlags]'Right, VerticalCenter, SingleLine, NoPrefix'
+    $col = $(if ($sel) { $script:tcTxt } else { [System.Drawing.Color]::White })
+    $wN = [int](34 * $K)
+    $rN = New-Object System.Drawing.Rectangle(($r.Right - $wN - [int](4 * $K)), $r.Y, $wN, $r.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$c.N, $script:musFnt, $rN, $(if ($sel) { $script:tcTxt } else { (C 130 130 130) }), $fr)
+    $x0 = $r.X + [int]((6 + 12 * $c.Nivel) * $K)
+    $txt = $(if ($c.Nivel -eq 0) { $c.Nombre } else { '▸ ' + $c.Nombre })
+    $fnt = $(if ($c.Nivel -eq 0) { $script:musFntB } else { $script:musFnt })
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $txt, $fnt, (New-Object System.Drawing.Rectangle($x0, $r.Y, ($rN.X - $x0 - 2), $r.Height)), $col, $fl)
+}
+function Mus-Pintar-Cancion($e) {
+    if ($e.Index -lt 0) { return }
+    $m = $script:mus; $g = $e.Graphics; $r = $e.Bounds; $K = $script:K
+    $i = [int]$script:musLista.Items[$e.Index]
+    $fl = [System.Windows.Forms.TextFormatFlags]'Left, VerticalCenter, EndEllipsis, SingleLine, NoPrefix'
+    $fondo = New-Object System.Drawing.SolidBrush((TC 8)); $g.FillRectangle($fondo, $r); $fondo.Dispose()
+    if ($i -lt 0) {
+        $t = $(if ($m.Todas -and $m.Todas.Count) { 'Nada por aquí (mira BUSCAR o elige otra carpeta).' } else { 'Aún no hay música: ABRIR la carpeta y mete canciones, o usa BAJAR MÚSICA AQUÍ.' })
+        [System.Windows.Forms.TextRenderer]::DrawText($g, $t, $script:musFnt, (New-Object System.Drawing.Rectangle(($r.X + [int](8 * $K)), $r.Y, ($r.Width - [int](12 * $K)), $r.Height)), (C 150 150 150), $fl)
+        return
+    }
+    $c = $m.Vista[$i]
+    $suena = ($m.Actual -and $m.Actual.Ruta -eq $c.Ruta)
+    $elegida = (($e.State -band [System.Windows.Forms.DrawItemState]::Selected) -ne 0)
+    if ($suena -or $elegida) { $fondo = New-Object System.Drawing.SolidBrush($(if ($suena) { (TC 70) } else { (TC 35) })); $g.FillRectangle($fondo, $r); $fondo.Dispose() }
+    $rN = New-Object System.Drawing.Rectangle(($r.X + [int](4 * $K)), $r.Y, [int](30 * $K), $r.Height)
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $(if ($suena) { ' ▶' } else { '{0,3}' -f ($i + 1) }), $script:musFnt, $rN, $(if ($suena) { (TCL 40) } else { (C 120 120 120) }), $fl)
+    $wC = [int](130 * $K)
+    $rC = New-Object System.Drawing.Rectangle(($r.Right - $wC - [int](4 * $K)), $r.Y, $wC, $r.Height)
+    if ($c.Rel -and $m.Sel -eq $m.Raiz) { [System.Windows.Forms.TextRenderer]::DrawText($g, $c.Rel, $script:musFnt, $rC, (C 110 110 110), ([System.Windows.Forms.TextFormatFlags]'Right, VerticalCenter, EndEllipsis, SingleLine, NoPrefix')) }
+    $x0 = $r.X + [int](38 * $K)
+    $txt = $(if ($c.Artista) { "$($c.Titulo)  —  $($c.Artista)" } else { $c.Titulo })
+    [System.Windows.Forms.TextRenderer]::DrawText($g, $txt, $script:musFnt, (New-Object System.Drawing.Rectangle($x0, $r.Y, ($rC.X - $x0 - [int](6 * $K)), $r.Height)), $(if ($suena) { [System.Drawing.Color]::White } else { (C 225 225 225) }), $fl)
+}
+
+# ================= TALLER DE ARCHIVOS (c00lgui file w0rkshop) =================
+# Ventana propia con la estética de c00lgui (como el descargador; usa Dsc-Boton, Dsc-Marcar, TC/TCL y Tema-Nombre).
+# Se abre con el botón "Taller" (Abrir = 'c00lgui:taller', lo intercepta Lanzar) o desde Ajustes > Taller de archivos.
+# Lo que en muchas webs cobran, gratis y sin subir nada: todo lo hace ffmpeg (el del descargador: Dsc-Motor).
+#   COMPRIMIR  vídeo a 10/25/50/100 MB (Discord gratis = 10 MB): x264 a dos pasadas con la tasa sacada de la duración;
+#              si la tasa sale baja, baja la resolución y los fps. Audio: MP3 con la tasa que quepa.
+#   CONVERTIR  vídeo (MP4, MKV, WEBM, MOV, MP3, WAV), audio (MP3, WAV, FLAC, M4A, OGG), imagen (PNG, JPG, WEBP, ICO, BMP).
+#              A MP4/MOV/MKV se copia sin recodificar cuando se puede (al instante y sin perder calidad).
+#   RECORTAR   un trozo (DESDE/HASTA en min:seg), recodificado para que corte justo donde se dice.
+#   GIF        de un trozo de vídeo, con paleta propia (palettegen/paletteuse); sin HASTA = 10 s.
+#   SIN FONDO  (fila IA) quita el fondo de una imagen con IA (BiRefNet) -> PNG transparente. Ver 'IA del taller'.
+# El resultado va al lado del original: "nombre (c00l).ext" (o "(c00l 2)"...). Nunca se toca el original.
+# SIN HILOS: ffmpeg escribe su progreso (-progress pipe:1, out_time_us=) y se lee con ReadLineAsync en $talTimer (100 ms).
+# Al terminar, el personaje lo comenta con Gratis-Avisar (frases "Gratis" de su json; c00lgui se burla de las empresas).
+# Estado en $script:tal; ajustes TalModo, TalTam (MB) y TalGif ('ligero','normal','hd') en ajustes.txt.
+$TalW = 560; $TalH = 574
+$TalFormatos = @{ video = @('MP4', 'MKV', 'WEBM', 'MOV', 'MP3', 'WAV'); audio = @('MP3', 'WAV', 'FLAC', 'M4A', 'OGG'); imagen = @('PNG', 'JPG', 'WEBP', 'ICO', 'BMP') }
+$TalGifs = @{ ligero = @(320, 12); normal = @(480, 15); hd = @(640, 20) }
+$TalImagenes = @('.png', '.jpg', '.jpeg', '.jfif', '.webp', '.bmp', '.ico', '.tif', '.tiff')
+$script:vTal = $null; $script:tal = $null; $script:talArrastre = $null; $script:talSaliendo = $false
+$talTimer = New-Object System.Windows.Forms.Timer; $talTimer.Interval = 100
+$talTimer.Add_Tick({
+    try { Tal-Tick } catch { $talTimer.Stop(); try { Tal-Fallo "Error interno del taller: $($_.Exception.Message)" } catch {} }
+})
+
+# el personaje comenta algo que normalmente cuesta dinero: usa sus frases "Gratis" (si no tiene, dice $normal)
+function Gratis-Avisar($normal) {
+    try {
+        if (Ocupado) { return }
+        $k = $script:skin; $l = Azar $k.Gratis
+        if (-not $l) { if ($normal) { Decir $normal }; return }
+        if ($k.Estilo -eq 'hacker') { Glitch 3 $l } else { Decir $l }
+    } catch {}
+}
+
+function Tal-Log($texto, $color) {
+    $rt = $script:talLog; if (-not $rt -or $rt.IsDisposed) { return }
+    $col = switch ($color) { 'rojo' { (C 255 45 45) } 'gris' { (C 125 125 125) } 'oscuro' { (TC 150) } default { (C 235 235 235) } }
+    if ($rt.TextLength -gt 60000) { $rt.Clear() }
+    $rt.SelectionStart = $rt.TextLength; $rt.SelectionLength = 0; $rt.SelectionColor = $col
+    $rt.AppendText('> ' + [string]$texto + "`n")
+    $rt.SelectionColor = $rt.ForeColor
+    $rt.SelectionStart = $rt.TextLength; $rt.ScrollToCaret()
+}
+function Tal-Glitch($ms = 500) {
+    if ($script:aj.Epilepsia -or -not $script:tal) { return }
+    $script:tal.GlitchHasta = [Environment]::TickCount + $ms
+    $talTimer.Start()
+}
+function Tal-Ffprobe { $m = Dsc-Motor; if (-not $m.ff) { return '' }; $p = Join-Path (Split-Path $m.ff) 'ffprobe.exe'; if (Test-Path $p) { return $p } else { return '' } }
+# '1:23', '83', '1:02:03', '1:23.5' o '1:23,5' -> segundos (-1 si está vacío, -2 si no se entiende)
+function Tal-Tiempo($s) {
+    $s = ([string]$s).Trim().Replace(',', '.')
+    if (-not $s) { return -1.0 }
+    if ($s -notmatch '^\d+(\.\d+)?$|^\d+:\d{1,2}(\.\d+)?$|^\d+:\d{1,2}:\d{1,2}(\.\d+)?$') { return -2.0 }
+    $t = 0.0; foreach ($p in $s.Split(':')) { $t = $t * 60 + [double]::Parse($p, [Globalization.CultureInfo]::InvariantCulture) }
+    return $t
+}
+function Tal-Salida-Nombre($ext) {
+    $a = $script:tal.Archivo
+    $dir = Split-Path $a; $base = [IO.Path]::GetFileNameWithoutExtension($a)
+    $base = $base -replace ' \(c00l( \d+)?\)$', ''
+    $n = 1
+    while ($true) {
+        $suf = $(if ($n -eq 1) { ' (c00l)' } else { " (c00l $n)" })
+        $r = Join-Path $dir ($base + $suf + '.' + $ext)
+        if (-not (Test-Path -LiteralPath $r)) { return $r }
+        $n++
+    }
+}
+
+# ---------- elegir archivo y mirar qué es (ffprobe) ----------
+# qué es un archivo (ffprobe): Tipo 'video'/'audio'/'imagen' ('' si nada), Dur, W, H, Fps, VCod, ACod, Tam, Error
+function Medio-Info($ruta) {
+    $info = @{ Tipo = ''; Dur = 0.0; W = 0; H = 0; Fps = 0.0; VCod = ''; ACod = ''; Tam = (Get-Item -LiteralPath $ruta).Length; Error = '' }
+    $fp = Tal-Ffprobe; if (-not $fp) { $info.Error = 'falta ffprobe'; return $info }
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $fp; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+        $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+        $psi.Arguments = (@('-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate:stream_disposition=attached_pic', '-of', 'json', $ruta) | ForEach-Object { Dsc-Arg $_ }) -join ' '
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $tOut = $p.StandardOutput.ReadToEndAsync(); [void]$p.StandardError.ReadToEndAsync()
+        if (-not $p.WaitForExit(8000)) { try { $p.Kill() } catch {}; throw 'ffprobe tarda demasiado' }
+        $j = $tOut.Result | ConvertFrom-Json
+        $info.Dur = [Math]::Max(0.0, (Dsc-Num $j.format.duration))
+        foreach ($s in @($j.streams)) {
+            if ($s.codec_type -eq 'video' -and -not $info.VCod -and -not ($s.disposition -and $s.disposition.attached_pic -eq 1)) {
+                $info.VCod = [string]$s.codec_name; $info.W = [int]$s.width; $info.H = [int]$s.height
+                $fr = ([string]$s.avg_frame_rate).Split('/'); if ($fr.Count -eq 2 -and (Dsc-Num $fr[1]) -gt 0) { $info.Fps = (Dsc-Num $fr[0]) / (Dsc-Num $fr[1]) }
+            }
+            if ($s.codec_type -eq 'audio' -and -not $info.ACod) { $info.ACod = [string]$s.codec_name }
+        }
+    } catch { $info.Error = [string]$_ }
+    $ext = [IO.Path]::GetExtension($ruta).ToLower()
+    if ($TalImagenes -contains $ext -and $info.VCod) { $info.Tipo = 'imagen' }
+    elseif ($info.VCod -and ($info.Dur -gt 0 -or $ext -eq '.gif')) { $info.Tipo = 'video' }
+    elseif ($info.ACod) { $info.Tipo = 'audio' }
+    elseif ($info.VCod) { $info.Tipo = 'imagen' }
+    return $info
+}
+function Tal-Abrir-Archivo($ruta) {
+    if (-not $ruta -or -not (Test-Path -LiteralPath $ruta -PathType Leaf)) { return }
+    $t = $script:tal
+    if ($t.Trabajo) { Tal-Log 'Espera a que termine lo que está haciendo (o dale a CANCELAR).' 'rojo'; return }
+    $t.Archivo = $ruta; $t.Info = $null; $t.Fase = ''; $t.Pct = 0.0; $t.Error = ''
+    $script:talArchivo.Text = '  ' + [IO.Path]::GetFileName($ruta)
+    $fp = Tal-Ffprobe
+    if (-not $fp) { Tal-Estado; Tal-Log 'Falta ffmpeg. Pulsa el botón grande para instalarlo desde el descargador.' 'rojo'; return }
+    $info = Medio-Info $ruta
+    if ($info.Error) { Tal-Log "No se ha podido leer el archivo: $($info.Error)" 'rojo' }
+    if (-not $info.Tipo) { Tal-Log 'Esto no parece ni vídeo, ni audio, ni imagen.' 'rojo'; $t.Info = $null; Tal-Estado; return }
+    $t.Info = $info
+    if ($TalFormatos[$info.Tipo] -notcontains $t.Fmt) { $t.Fmt = $TalFormatos[$info.Tipo][0] }
+    # lo que no sirve para este tipo se cambia por algo que sí
+    if ($info.Tipo -eq 'imagen') { if ($script:aj.TalModo -notin @('convertir', 'fondo')) { $script:aj.TalModo = 'convertir' } }
+    elseif ($script:aj.TalModo -eq 'fondo') { $script:aj.TalModo = 'convertir' }
+    elseif ($info.Tipo -eq 'audio' -and $script:aj.TalModo -eq 'gif') { $script:aj.TalModo = 'convertir' }
+    $script:talDesde.Text = ''; $script:talHasta.Text = ''
+    Tal-Log ("archivo: {0}  ({1})" -f [IO.Path]::GetFileName($ruta), (Tal-Texto-Info)) 'gris'
+    Tal-Estado; Tal-Glitch 300
+}
+function Tal-Texto-Info {
+    $i = $script:tal.Info; if (-not $i) { return '' }
+    $p = @()
+    $p += switch ($i.Tipo) { 'video' { 'VÍDEO' } 'audio' { 'AUDIO' } default { 'IMAGEN' } }
+    if ($i.W) { $p += "$($i.W)×$($i.H)" }
+    if ($i.Tipo -ne 'imagen' -and $i.Dur -gt 0) { $p += (Dsc-Reloj $i.Dur) }
+    if ($i.Tipo -eq 'video' -and $i.Fps -gt 0) { $p += ('{0:0} fps' -f $i.Fps) }
+    $p += (Dsc-Tam $i.Tam)
+    return ($p -join '  ·  ')
+}
+function Tal-Elegir {
+    $od = New-Object System.Windows.Forms.OpenFileDialog
+    $od.Title = 'Elige un vídeo, audio o imagen'
+    $od.Filter = 'Vídeo, audio o imagen|*.mp4;*.mkv;*.webm;*.mov;*.avi;*.wmv;*.flv;*.m4v;*.ts;*.gif;*.mp3;*.wav;*.flac;*.m4a;*.ogg;*.opus;*.aac;*.wma;*.png;*.jpg;*.jpeg;*.jfif;*.webp;*.bmp;*.ico;*.tif;*.tiff|Todos|*.*'
+    if ($script:tal.Archivo) { try { $od.InitialDirectory = Split-Path $script:tal.Archivo } catch {} }
+    else { $od.InitialDirectory = (Dsc-Carpeta) }
+    if ($od.ShowDialog($script:vTal) -eq 'OK') { Tal-Abrir-Archivo $od.FileName }
+    $od.Dispose()
+}
+
+# ---------- preparar el trabajo (lista de llamadas a ffmpeg) ----------
+function Tal-Trozo {
+    # desde/hasta en segundos, o $null si está mal (ya avisado)
+    $i = $script:tal.Info
+    $a = Tal-Tiempo $script:talDesde.Text; $b = Tal-Tiempo $script:talHasta.Text
+    if ($a -eq -2 -or $b -eq -2) { Tal-Log 'No entiendo el tiempo. Ponlo así: 1:23 (minuto 1 y 23 segundos) o 83.' 'rojo'; return $null }
+    if ($a -lt 0) { $a = 0.0 }
+    if ($b -lt 0) { $b = $i.Dur }
+    if ($i.Dur -gt 0 -and $a -ge $i.Dur) { Tal-Log "DESDE se pasa del final (dura $(Dsc-Reloj $i.Dur))." 'rojo'; return $null }
+    if ($i.Dur -gt 0) { $b = [Math]::Min($b, $i.Dur) }
+    if ($b -le $a + 0.05) { Tal-Log 'HASTA tiene que ir después de DESDE.' 'rojo'; return $null }
+    return @($a, $b)
+}
+function Tal-Par($n) { return ([string][Math]::Round($n, 3)).Replace(',', '.') }
+function Tal-Preparar {
+    $t = $script:tal; $i = $t.Info
+    $in = $t.Archivo; $modo = $script:aj.TalModo
+    $base = @('-y', '-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1')
+    $pasos = @(); $dur = $i.Dur; $sal = ''; $que = ''
+    $par = 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
+    $t.Exe = (Dsc-Motor).ff; $t.Instalando = $null; $t.Detalle = ''
+    switch ($modo) {
+        'comprimir' {
+            $mb = [int]$script:aj.TalTam; $obj = $mb * 1000000.0
+            if ($i.Tam -le $obj) { Tal-Log "Ya pesa $(Dsc-Tam $i.Tam): cabe en $mb MB sin comprimir." 'rojo'; return $false }
+            if ($i.Dur -le 0) { Tal-Log 'No sé cuánto dura este archivo, así que no puedo calcular cuánto comprimir.' 'rojo'; return $false }
+            $total = $obj * 0.94 * 8 / $i.Dur / 1000   # kbit/s para todo (un 6 % de margen)
+            if ($i.Tipo -eq 'audio') {
+                $k = 0; foreach ($v in @(32, 48, 64, 96, 128, 160, 192, 256, 320)) { if ($v -le $total) { $k = $v } }
+                if (-not $k) { Tal-Log "Es demasiado largo para caber en $mb MB. Recórtalo primero o elige más MB." 'rojo'; return $false }
+                $sal = Tal-Salida-Nombre 'mp3'; $que = "COMPRIMIENDO A $mb MB"
+                $pasos += , ($base + @('-i', $in, '-map', '0:a:0', '-vn', '-c:a', 'libmp3lame', '-b:a', "${k}k", $sal))
+                Tal-Log "audio a $k kbit/s" 'gris'
+            } else {
+                $ak = $(if (-not $i.ACod) { 0 } elseif ($total -ge 1000) { 128 } elseif ($total -ge 400) { 96 } elseif ($total -ge 160) { 64 } else { 48 })
+                $vk = [int]($total - $ak)
+                if ($vk -lt 60) { Tal-Log "Es demasiado largo para caber en $mb MB. Recórtalo primero (RECORTAR) o elige más MB." 'rojo'; return $false }
+                # con poca tasa, menos píxeles y menos fps se ven mejor que muchos píxeles borrosos
+                $tope = $(if ($vk -lt 350) { 360 } elseif ($vk -lt 700) { 480 } elseif ($vk -lt 1500) { 720 } elseif ($vk -lt 4000) { 1080 } else { 2160 })
+                $filtro = $par
+                if ($i.H -gt $tope) { $filtro = "scale=-2:$tope" }
+                if ($vk -lt 1200 -and $i.Fps -gt 31) { $filtro = 'fps=30,' + $filtro }
+                $log = Join-Path $env:TEMP 'c00lgui_pase'; $t.PaseLog = $log
+                $v = @('-map', '0:v:0', '-vf', $filtro, '-c:v', 'libx264', '-preset', 'medium', '-b:v', "${vk}k", '-pix_fmt', 'yuv420p', '-passlogfile:v', $log)
+                $sal = Tal-Salida-Nombre 'mp4'; $que = "COMPRIMIENDO A $mb MB"
+                $pasos += , ($base + @('-i', $in) + $v + @('-pass:v', '1', '-an', '-f', 'null', 'NUL'))
+                $a = $(if ($ak) { @('-map', '0:a:0', '-c:a', 'aac', '-b:a', "${ak}k") } else { @('-an') })
+                $pasos += , ($base + @('-i', $in) + $v + @('-pass:v', '2') + $a + @('-movflags', '+faststart', $sal))
+                $res = $(if ($i.H -gt $tope) { "${tope}p" } else { "$($i.H)p" })
+                Tal-Log "vídeo a $vk kbit/s ($res) + audio a $ak kbit/s, dos pasadas" 'gris'
+            }
+        }
+        'convertir' {
+            $f = $t.Fmt; $ext = $f.ToLower(); $sal = Tal-Salida-Nombre $ext; $que = "CONVIRTIENDO A $f"
+            $vx = @('-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-vf', $par)
+            $esGif = ([IO.Path]::GetExtension($in).ToLower() -eq '.gif')
+            $cabe = (-not $esGif) -and $i.VCod -eq 'h264' -and ($i.ACod -in @('', 'aac', 'mp3'))
+            $a = $(if ($i.ACod) { @('-map', '0:a:0') } else { @() })
+            $c = switch ($f) {
+                'MP4' { if ($cabe) { @('-map', '0:v:0') + $a + @('-c', 'copy', '-movflags', '+faststart') } else { @('-map', '0:v:0') + $a + $vx + @('-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart') } }
+                'MOV' { if ($cabe) { @('-map', '0:v:0') + $a + @('-c', 'copy') } else { @('-map', '0:v:0') + $a + $vx + @('-c:a', 'aac', '-b:a', '192k') } }
+                'MKV' { if ($esGif) { @('-map', '0:v:0') + $vx } else { @('-map', '0:v:0') + $a + @('-c', 'copy') } }
+                'WEBM' { @('-map', '0:v:0') + $a + @('-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '4', '-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', '128k') }
+                'MP3' { @('-map', '0:a:0', '-vn', '-c:a', 'libmp3lame', '-q:a', '0') }
+                'WAV' { @('-map', '0:a:0', '-vn', '-c:a', 'pcm_s16le') }
+                'FLAC' { @('-map', '0:a:0', '-vn', '-c:a', 'flac') }
+                'M4A' { @('-map', '0:a:0', '-vn', '-c:a', 'aac', '-b:a', '256k') }
+                'OGG' { @('-map', '0:a:0', '-vn', '-c:a', 'libopus', '-b:a', '160k') }
+                'PNG' { @('-frames:v', '1') }
+                'JPG' { @('-frames:v', '1', '-q:v', '2') }
+                'WEBP' { @('-frames:v', '1', '-c:v', 'libwebp', '-quality', '90') }
+                'ICO' { @('-frames:v', '1', '-vf', 'scale=256:256:force_original_aspect_ratio=decrease') }
+                'BMP' { @('-frames:v', '1') }
+            }
+            if ($f -in @('MP3', 'WAV', 'FLAC', 'M4A', 'OGG') -and -not $i.ACod) { Tal-Log 'Este vídeo no tiene sonido: no hay audio que sacar.' 'rojo'; return $false }
+            if ($f -in @('MP4', 'MOV', 'MKV') -and $c -contains 'copy') { Tal-Log 'se copia tal cual (sin recodificar): será casi instantáneo' 'gris' }
+            $pasos += , ($base + @('-i', $in) + $c + @($sal))
+        }
+        'recortar' {
+            $tr = Tal-Trozo; if (-not $tr) { return $false }
+            $dur = $tr[1] - $tr[0]; $que = 'RECORTANDO'
+            $ini = @('-ss', (Tal-Par $tr[0]), '-i', $in, '-t', (Tal-Par $dur))
+            if ($i.Tipo -eq 'video') {
+                $sal = Tal-Salida-Nombre 'mp4'
+                $a = $(if ($i.ACod) { @('-map', '0:a:0', '-c:a', 'aac', '-b:a', '192k') } else { @('-an') })
+                $pasos += , ($base + $ini + @('-map', '0:v:0', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-vf', $par) + $a + @('-movflags', '+faststart', $sal))
+            } else {
+                $ext = [IO.Path]::GetExtension($in).ToLower().TrimStart('.')
+                $c = switch ($ext) {
+                    'wav' { @('-c:a', 'pcm_s16le') } 'flac' { @('-c:a', 'flac') } 'm4a' { @('-c:a', 'aac', '-b:a', '256k') }
+                    { $_ -in @('ogg', 'opus') } { @('-c:a', 'libopus', '-b:a', '160k') }
+                    default { $ext = 'mp3'; @('-c:a', 'libmp3lame', '-q:a', '0') }
+                }
+                $sal = Tal-Salida-Nombre $ext
+                $pasos += , ($base + $ini + @('-map', '0:a:0', '-vn') + $c + @($sal))
+            }
+            Tal-Log ("trozo: {0} → {1} ({2})" -f (Dsc-Reloj $tr[0]), (Dsc-Reloj $tr[1]), (Dsc-Reloj $dur)) 'gris'
+        }
+        'gif' {
+            $tr = Tal-Trozo; if (-not $tr) { return $false }
+            if (-not $script:talHasta.Text.Trim() -and $tr[1] - $tr[0] -gt 10) { $tr[1] = $tr[0] + 10; Tal-Log 'sin HASTA: GIF de 10 segundos (pon HASTA para otro trozo)' 'gris' }
+            $dur = $tr[1] - $tr[0]
+            if ($dur -gt 30) { Tal-Log 'Un GIF de más de 30 s va a pesar muchísimo. Mejor un trozo más corto.' 'gris' }
+            $g = $TalGifs[[string]$script:aj.TalGif]; if (-not $g) { $g = $TalGifs.normal }
+            $ancho = [Math]::Min($g[0], [Math]::Max(16, $i.W))
+            $vf = "fps=$($g[1]),scale=${ancho}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
+            $sal = Tal-Salida-Nombre 'gif'; $que = 'CREANDO GIF'
+            $pasos += , ($base + @('-ss', (Tal-Par $tr[0]), '-t', (Tal-Par $dur), '-i', $in, '-vf', $vf, '-loop', '0', $sal))
+            Tal-Log ("GIF {0}px a {1} fps, {2}" -f $ancho, $g[1], (Dsc-Reloj $dur)) 'gris'
+        }
+        'fondo' {
+            Ia-Escribir
+            $sal = Tal-Salida-Nombre 'png'; $que = 'QUITANDO EL FONDO (IA)'; $dur = 0
+            $t.Exe = Ia-Python
+            $pasos += , @((Join-Path $IaDir 'c00lgui_ia.py'), 'fondo', (Join-Path $IaDir "modelos\$($IaKits.fondo.Modelos[0].Archivo)"), $in, $sal)
+        }
+    }
+    if (-not $pasos.Count) { return $false }
+    $t.Pasos = $pasos; $t.PasoI = 0; $t.DurSal = $dur; $t.Salida = $sal; $t.Que = $que
+    return $true
+}
+
+# ---------- ffmpeg en marcha ----------
+function Tal-Lanzar-Paso {
+    $t = $script:tal
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $t.Exe; $psi.Arguments = (@($t.Pasos[$t.PasoI] | ForEach-Object { Dsc-Arg $_ }) -join ' ')
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8; $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    if ($t.PaseLog) { $psi.WorkingDirectory = $env:TEMP }
+    $psi.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'; $psi.EnvironmentVariables['PYTHONUTF8'] = '1'
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $t.Proc = $p; $t.TOut = $p.StandardOutput.ReadLineAsync(); $t.TErr = $p.StandardError.ReadLineAsync()
+    $t.PctPaso = 0.0
+}
+function Tal-Leer {
+    $t = $script:tal
+    for ($n = 0; $n -lt 300; $n++) {
+        $hubo = $false
+        if ($t.TOut -and $t.TOut.IsCompleted) {
+            $l = $null; try { $l = $t.TOut.Result } catch {}
+            if ($null -eq $l) { $t.TOut = $null } else {
+                if ($l -match '^out_time_(us|ms)=(\d+)') { if ($t.DurSal -gt 0) { $t.PctPaso = [Math]::Min(1.0, [double]$Matches[2] / 1000000.0 / $t.DurSal) } }
+                elseif ($l.StartsWith('C00LPCT|')) { $t.PctPaso = [Math]::Max(0.0, [Math]::Min(1.0, (Dsc-Num $l.Substring(8)))) }
+                elseif ($l -match '^C00LIA\|([^|]*)\|(.*)$') { $t.PctPaso = [Math]::Max(0.0, [Math]::Min(1.0, (Dsc-Num $Matches[1]))); $t.Detalle = $Matches[2] }
+                elseif ($l.StartsWith('C00LLOG|')) { Tal-Log $l.Substring(8) 'gris' }
+                elseif ($l.StartsWith('C00LINFO|')) { Tal-Log $l.Substring(9) 'gris' }
+                $t.TOut = $t.Proc.StandardOutput.ReadLineAsync(); $hubo = $true
+            }
+        }
+        if ($t.TErr -and $t.TErr.IsCompleted) {
+            $l = $null; try { $l = $t.TErr.Result } catch {}
+            if ($null -eq $l) { $t.TErr = $null } else { if ($l.Trim()) { $t.Errores += $l.Trim() }; $t.TErr = $t.Proc.StandardError.ReadLineAsync(); $hubo = $true }
+        }
+        if (-not $hubo) { break }
+    }
+    $t.Pct = ($t.PasoI + $t.PctPaso) / [Math]::Max(1, $t.Pasos.Count)
+    return (-not $t.TOut -and -not $t.TErr -and $t.Proc.HasExited)
+}
+function Tal-Go {
+    $t = $script:tal
+    if ($t.Trabajo) { Tal-Parar; return }
+    if (-not (Dsc-Motor).ff -or -not (Tal-Ffprobe)) {
+        Tal-Log 'El taller usa ffmpeg, el motor del descargador. Te abro el descargador: dale a INSTALAR/COMPLETAR MOTOR.' 'rojo'
+        Mostrar-Descargador; return
+    }
+    if (-not $t.Info) { Tal-Elegir; return }
+    if (-not (Test-Path -LiteralPath $t.Archivo)) { Tal-Log 'El archivo ya no está ahí.' 'rojo'; return }
+    if ($script:aj.TalModo -eq 'fondo' -and -not (Ia-Lista 'fondo')) { Tal-Instalar-Ia 'fondo'; return }
+    $t.PaseLog = ''; $t.Errores = @(); $t.Error = ''
+    if (-not (Tal-Preparar)) { Tal-Glitch 300; return }
+    $t.Trabajo = 'ffmpeg'; $t.Fase = ''; $t.Pct = 0.0; $t.Inicio = [Environment]::TickCount
+    Tal-Log "$($t.Que)... → $([IO.Path]::GetFileName($t.Salida))"
+    Tal-Lanzar-Paso
+    Tal-Estado; $talTimer.Start()
+}
+function Tal-Limpiar-Pase {
+    $l = $script:tal.PaseLog; if (-not $l) { return }
+    foreach ($e in @('-0.log', '-0.log.mbtree', '-0.log.temp', '-0.log.mbtree.temp')) { try { $r = $l + $e; if (Test-Path -LiteralPath $r) { [IO.File]::Delete($r) } } catch {} }
+}
+function Tal-Borrar-Salida { $s = $script:tal.Salida; try { if ($s -and (Test-Path -LiteralPath $s)) { [IO.File]::Delete($s) } } catch {} }
+function Tal-Parar {
+    $t = $script:tal; if (-not $t -or -not $t.Trabajo) { return }
+    try {
+        if ($t.Proc -and -not $t.Proc.HasExited) {
+            if ($t.Instalando) { Start-Process taskkill.exe -ArgumentList "/T /F /PID $($t.Proc.Id)" -WindowStyle Hidden -Wait } else { $t.Proc.Kill() }
+            [void]$t.Proc.WaitForExit(3000)
+        }
+    } catch {}
+    $t.Proc = $null; $t.TOut = $null; $t.TErr = $null; $t.Trabajo = $null; $t.Fase = 'cancelado'; $t.Instalando = $null
+    Tal-Borrar-Salida; Tal-Limpiar-Pase
+    Tal-Log 'cancelado.' 'rojo'; Tal-Estado
+}
+function Tal-Fallo($texto) {
+    $t = $script:tal; if (-not $t) { return }
+    try { if ($t.Proc -and -not $t.Proc.HasExited) { $t.Proc.Kill() } } catch {}
+    $t.Proc = $null; $t.Trabajo = $null; $t.Fase = 'error'; $t.Error = $texto
+    Tal-Borrar-Salida; Tal-Limpiar-Pase
+    Tal-Log $texto 'rojo'; Tal-Estado; Tal-Glitch 500
+}
+function Tal-Fin-Paso {
+    $t = $script:tal
+    $cod = $t.Proc.ExitCode; $t.Proc.Dispose(); $t.Proc = $null
+    if ($t.Instalando) {
+        $kit = $t.Instalando; $t.Instalando = $null
+        if ($cod -ne 0 -or -not (Ia-Lista $kit)) {
+            foreach ($l in @($t.Errores | Select-Object -Last 4)) { Tal-Log ('   ' + $l) 'gris' }
+            Tal-Fallo 'No se ha podido instalar la IA (mira las líneas grises). ¿Hay internet? Vuelve a pulsar para reintentar.'; return
+        }
+        $t.Trabajo = $null; $t.Detalle = ''
+        Tal-Log "IA instalada en $([Math]::Round(([Environment]::TickCount - $t.Inicio) / 1000.0)) s. Ya no hará falta más." 'oscuro'
+        Tal-Go; return
+    }
+    if ($cod -ne 0 -or -not ($t.PasoI + 1 -lt $t.Pasos.Count -or (Test-Path -LiteralPath $t.Salida))) {
+        foreach ($l in @($t.Errores | Select-Object -Last 3)) { Tal-Log ('   ' + $l) 'gris' }
+        Tal-Fallo 'ffmpeg no ha podido con este archivo (mira las líneas grises).'; return
+    }
+    $t.PasoI++
+    if ($t.PasoI -lt $t.Pasos.Count) { Tal-Log 'primera pasada hecha, ahora la buena...' 'gris'; Tal-Lanzar-Paso; return }
+    # terminado
+    $t.Trabajo = $null; $t.Fase = 'listo'; $t.Pct = 1.0; $t.Ultimo = $t.Salida
+    Tal-Limpiar-Pase
+    $tam = (Get-Item -LiteralPath $t.Salida).Length; $antes = $t.Info.Tam
+    $seg = ([Environment]::TickCount - $t.Inicio) / 1000.0
+    Tal-Log ("hecho en {0:0.0} s: {1}  ({2})" -f $seg, [IO.Path]::GetFileName($t.Salida), (Dsc-Tam $tam))
+    if ($script:aj.TalModo -eq 'comprimir' -and $antes -gt 0) { Tal-Log ("antes {0}  →  ahora {1}  (−{2:0} %)" -f (Dsc-Tam $antes), (Dsc-Tam $tam), (100 - 100.0 * $tam / $antes)) 'oscuro' }
+    if ($script:aj.TalModo -eq 'gif' -and $tam -gt 10000000) { Tal-Log 'Pesa más de 10 MB: para Discord gratis prueba LIGERO o un trozo más corto.' 'gris' }
+    Tal-Estado; Tal-Glitch 700
+    Gratis-Avisar "Listo: $([IO.Path]::GetFileName($t.Salida))"
+}
+function Tal-Tick {
+    $t = $script:tal; if (-not $t) { $talTimer.Stop(); return }
+    if ($t.Trabajo -and $t.Proc) { if (Tal-Leer) { Tal-Fin-Paso } }
+    $ahora = [Environment]::TickCount
+    $vivo = $script:vTal -and -not $script:vTal.IsDisposed -and $script:vTal.Visible
+    if ($vivo) {
+        if ($ahora -lt $t.GlitchHasta -or $t.GlitchAntes) { $script:vTal.Invalidate((New-Object System.Drawing.Rectangle(0, 0, $script:vTal.Width, [int](46 * $script:K)))) }
+        $t.GlitchAntes = ($ahora -lt $t.GlitchHasta)
+        if ($t.Trabajo -and $script:talBarra) { $script:talBarra.Invalidate() }
+    }
+    if (-not $t.Trabajo -and $ahora -ge $t.GlitchHasta -and -not $t.GlitchAntes) { $talTimer.Stop() }
+}
+
+# ---------- IA del taller (quitar fondos; más adelante voz, subtítulos...) ----------
+# Las herramientas con IA usan un Python propio del panel en herramientas\ia (no se sube a GitHub; .gitignore).
+# La primera vez, Tal-Instalar-Ia lanza $IaInstalador (PowerShell sin ventana) que baja uv (de GitHub, comprobando su
+# SHA-256), instala con él Python 3.12 y los paquetes del kit en herramientas\ia\venv, y baja los modelos (comprobando su
+# MD5). Al acabar deja herramientas\ia\<kit>.ok. Escribe C00LIA|pct|texto (progreso) y C00LLOG|texto (a la consola).
+# El trabajo lo hace $IaTrabajador (herramientas\ia\c00lgui_ia.py): escribe C00LPCT|pct y C00LINFO|texto.
+# Quitar fondos = BiRefNet lite (el mismo ONNX que usa rembg), por la gráfica con DirectML si se puede (~2 s) o por
+# el procesador (~5 s). Probado: deja al personaje mucho más limpio que isnet (que dejaba manchas del fondo).
+$IaDir = Join-Path $DscMotorDir 'ia'
+$IaKits = @{
+    fondo = @{ Nombre = 'quitar fondos'; Paquetes = 'onnxruntime-directml numpy pillow'; Mb = 320
+        Modelos = @(@{ Archivo = 'birefnet-lite.onnx'; Mb = 224; Md5 = '4fab47adc4ff364be1713e97b7e66334'
+            Url = 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx' }) }
+    # separar voz y música (editor): Kim_Vocal_2 de UVR (MDX-Net): n_fft 7680, dim_f 3072, dim_t 256, hop 1024; saca la voz
+    voz = @{ Nombre = 'separar voces'; Paquetes = 'onnxruntime-directml numpy'; Mb = 140
+        Modelos = @(@{ Archivo = 'Kim_Vocal_2.onnx'; Mb = 64; Md5 = 'fa29b9d118ba4ad14a000254a60114b8'
+            Url = 'https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/Kim_Vocal_2.onnx' }) }
+}
+$IaInstalador = @'
+param($Dir, $Paquetes, $Modelos, $Marca)
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+function Dime($pct, $txt) { [Console]::Out.WriteLine('C00LIA|' + ([string][Math]::Round($pct, 3)).Replace(',', '.') + '|' + $txt); [Console]::Out.Flush() }
+function Apunta($txt) { [Console]::Out.WriteLine('C00LLOG|' + $txt); [Console]::Out.Flush() }
+function Bajar($url, $dest, $p0, $p1, $txt) {
+    $req = [Net.HttpWebRequest]::Create($url); $req.UserAgent = 'c00lgui'; $req.AllowAutoRedirect = $true
+    $res = $req.GetResponse(); $tot = $res.ContentLength
+    $in = $res.GetResponseStream(); $out = [IO.File]::Create($dest)
+    $buf = New-Object byte[] 262144; $got = 0; $ult = -1
+    try {
+        while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+            $out.Write($buf, 0, $n); $got += $n
+            if ($tot -gt 0) { $q = [int](100 * $got / $tot); if ($q -ne $ult) { $ult = $q; Dime ($p0 + ($p1 - $p0) * $got / $tot) ('{0}  {1} / {2} MB' -f $txt, [int]($got / 1MB), [int]($tot / 1MB)) } }
+        }
+    } finally { $out.Close(); $in.Close(); $res.Close() }
+}
+function Correr($exe, $argumentos) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.Arguments = (@($argumentos | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ')
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEnd(); $p.WaitForExit()
+    if ($p.ExitCode -ne 0) { foreach ($l in @(($o.Result + "`n" + $e) -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 4)) { [Console]::Error.WriteLine($l) }; throw ([IO.Path]::GetFileName($exe) + ' ha fallado') }
+}
+try {
+    [void](New-Item -ItemType Directory -Force (Join-Path $Dir 'modelos'))
+    $env:UV_PYTHON_INSTALL_DIR = Join-Path $Dir 'python'; $env:UV_CACHE_DIR = Join-Path $Dir 'cache'
+    $env:UV_PYTHON_PREFERENCE = 'only-managed'; $env:UV_LINK_MODE = 'copy'; $env:UV_NO_CONFIG = '1'
+    $uv = Join-Path $Dir 'uv.exe'
+    if (-not (Test-Path $uv)) {
+        Apunta 'bajando uv (el instalador de Python) de GitHub...'
+        $zip = Join-Path $Dir 'uv.zip'; $base = 'https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip'
+        Bajar $base $zip 0 0.04 'bajando uv'
+        $suma = ((New-Object Net.WebClient).DownloadString($base + '.sha256').Trim() -split '\s+')[0].ToLower()
+        $hay = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+        if ($suma -ne $hay) { Remove-Item $zip; throw 'la huella de uv no coincide (descarga rota o manipulada)' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $z = [IO.Compression.ZipFile]::OpenRead($zip)
+        try { $en = $z.Entries | Where-Object { $_.Name -eq 'uv.exe' } | Select-Object -First 1; [IO.Compression.ZipFileExtensions]::ExtractToFile($en, $uv, $true) } finally { $z.Dispose() }
+        Remove-Item $zip
+        Apunta 'uv: huella SHA-256 correcta.'
+    }
+    $py = Join-Path $Dir 'venv\Scripts\python.exe'
+    if (-not (Test-Path $py)) {
+        Dime 0.05 'instalando Python 3.12 (solo para el panel)...'; Apunta 'instalando Python 3.12 (solo para el panel, en herramientas\ia)...'
+        Correr $uv @('venv', (Join-Path $Dir 'venv'), '--python', '3.12', '--quiet')
+    }
+    Dime 0.12 'instalando paquetes...'; Apunta "instalando paquetes: $Paquetes"
+    Correr $uv (@('pip', 'install', '--python', $py, '--quiet') + @($Paquetes -split ' '))
+    try { Remove-Item (Join-Path $Dir 'cache') -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    $lista = @($Modelos -split ';' | Where-Object { $_ })
+    $total = 0; foreach ($m in $lista) { $total += [double]($m.Split('|')[3]) }
+    $hecho = 0.0
+    foreach ($m in $lista) {
+        $p = $m.Split('|'); $url = $p[0]; $md5 = $p[1].ToLower(); $dest = Join-Path $Dir ('modelos\' + $p[2]); $mb = [double]$p[3]
+        $p0 = 0.3 + 0.7 * $hecho / $total; $p1 = 0.3 + 0.7 * ($hecho + $mb) / $total; $hecho += $mb
+        if ((Test-Path $dest) -and (Get-FileHash $dest -Algorithm MD5).Hash.ToLower() -eq $md5) { continue }
+        Apunta "bajando el modelo $($p[2]) (~$mb MB)..."
+        $part = $dest + '.part'
+        Bajar $url $part $p0 $p1 "bajando modelo $($p[2])"
+        Dime $p1 'comprobando la huella...'
+        if ((Get-FileHash $part -Algorithm MD5).Hash.ToLower() -ne $md5) { Remove-Item $part; throw "la huella del modelo $($p[2]) no coincide" }
+        Move-Item $part $dest -Force
+        Apunta "modelo $($p[2]): huella correcta."
+    }
+    Set-Content (Join-Path $Dir $Marca) 'ok'
+    Dime 1 'listo'
+    exit 0
+} catch {
+    [Console]::Error.WriteLine('ERROR: ' + $_.Exception.Message)
+    exit 1
+}
+'@
+$IaTrabajador = @'
+# c00lgui: trabajador de IA del taller de archivos (lo escribe c00lgui.ps1 cada vez; no lo edites aquí)
+import sys
+
+def dime(p):
+    print('C00LPCT|%.3f' % p, flush=True)
+
+def sesion(modelo):
+    # por la gráfica (DirectML) si se puede; si no, por el procesador
+    import onnxruntime as ort
+    so = ort.SessionOptions(); so.log_severity_level = 3
+    prov = [p for p in ('DmlExecutionProvider', 'CPUExecutionProvider') if p in ort.get_available_providers()]
+    try:
+        s = ort.InferenceSession(modelo, so, providers=prov)
+    except Exception:
+        s = ort.InferenceSession(modelo, so, providers=['CPUExecutionProvider'])
+    print('C00LINFO|' + ('va por la gráfica' if s.get_providers()[0] == 'DmlExecutionProvider' else 'va por el procesador (más lento)'), flush=True)
+    return s
+
+def fondo(modelo, ent, sal):
+    import numpy as np
+    from PIL import Image, ImageOps
+    dime(0.05)
+    s = sesion(modelo)
+    dime(0.4)
+    im = Image.open(ent)
+    im = ImageOps.exif_transpose(im)
+    if im.mode in ('P', 'LA', 'PA', 'RGBa'):
+        im = im.convert('RGBA')
+    antes = im.getchannel('A') if 'A' in im.getbands() else None   # si ya tenía transparencia, se respeta
+    im = im.convert('RGB'); W, H = im.size
+    x = np.asarray(im.resize((1024, 1024), Image.BICUBIC), dtype=np.float32) / 255.0
+    x = (x - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
+    x = x.transpose(2, 0, 1)[None].astype(np.float32)
+    y = s.run(None, {s.get_inputs()[0].name: x})[0][0, 0]
+    dime(0.9)
+    y = 1 / (1 + np.exp(-y))
+    y = (y - y.min()) / (y.max() - y.min() + 1e-8)
+    m = Image.fromarray((y * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)
+    if antes is not None:
+        from PIL import ImageChops
+        m = ImageChops.darker(m, antes)
+    im.putalpha(m)
+    im.save(sal)
+    dime(1.0)
+
+def voz(modelo, ffmpeg, ent, sal_voz, sal_mus):
+    # MDX-Net (Kim_Vocal_2) como UVR: trozos de 255 saltos con STFT como torch.stft(center=True); música = mezcla - voz
+    import subprocess, wave
+    import numpy as np
+    dime(0.01)
+    r = subprocess.run([ffmpeg, '-v', 'error', '-i', ent, '-vn', '-ac', '2', '-ar', '44100', '-f', 'f32le', '-'], capture_output=True, creationflags=0x08000000)
+    if r.returncode != 0:
+        raise RuntimeError('ffmpeg: ' + r.stderr.decode('utf-8', 'replace')[-300:])
+    mix = np.frombuffer(r.stdout, np.float32).reshape(-1, 2).T.copy()
+    if mix.shape[1] < 4410:
+        raise RuntimeError('el audio es demasiado corto')
+    s = sesion(modelo)
+    dime(0.04)
+    n_fft, hop, dim_f, dim_t = 7680, 1024, 3072, 256
+    n_bins = n_fft // 2 + 1; chunk = hop * (dim_t - 1); trim = n_fft // 2; gen = chunk - 2 * trim
+    win = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n_fft) / n_fft)).astype(np.float32)
+    n = mix.shape[1]; pad = gen - n % gen
+    z = lambda k: np.zeros((2, k), np.float32)
+    mp = np.concatenate([z(trim), mix, z(pad), z(trim)], 1)
+    idx = np.arange(n_fft)[None, :] + hop * np.arange(dim_t)[:, None]
+    wsum = np.zeros(n_fft + hop * (dim_t - 1), np.float32)
+    for i in range(dim_t):
+        wsum[i * hop:i * hop + n_fft] += win ** 2
+    out = []; pasos = list(range(0, n + pad, gen))
+    for k, i in enumerate(pasos):
+        w = np.pad(mp[:, i:i + chunk], ((0, 0), (n_fft // 2, n_fft // 2)), mode='reflect')
+        X = np.fft.rfft(w[:, idx] * win, axis=-1).transpose(0, 2, 1)
+        spec = np.stack([X.real, X.imag], 1).reshape(4, n_bins, dim_t)[:, :dim_f][None].astype(np.float32)
+        y = s.run(None, {s.get_inputs()[0].name: spec})[0][0]
+        y = np.concatenate([y, np.zeros((4, n_bins - dim_f, dim_t), np.float32)], 1).reshape(2, 2, n_bins, dim_t)
+        fr = np.fft.irfft((y[:, 0] + 1j * y[:, 1]).transpose(0, 2, 1), n=n_fft, axis=-1) * win
+        o = np.zeros((2, wsum.shape[0]), np.float32)
+        for t in range(dim_t):
+            o[:, t * hop:t * hop + n_fft] += fr[:, t]
+        o = (o / np.maximum(wsum, 1e-8))[:, n_fft // 2:n_fft // 2 + chunk]
+        out.append(o[:, trim:-trim])
+        dime(0.04 + 0.9 * (k + 1) / len(pasos))
+    v = np.concatenate(out, 1)[:, :n]
+    m = mix - v
+    for ruta, x in ((sal_voz, v), (sal_mus, m)):
+        f = wave.open(ruta, 'wb'); f.setnchannels(2); f.setsampwidth(2); f.setframerate(44100)
+        f.writeframes((np.clip(x, -1, 1).T * 32767).astype(np.int16).tobytes()); f.close()
+    dime(1.0)
+
+if __name__ == '__main__':
+    try:
+        if sys.argv[1] == 'fondo':
+            fondo(*sys.argv[2:5])
+        elif sys.argv[1] == 'voz':
+            voz(*sys.argv[2:7])
+        else:
+            raise SystemExit('orden desconocida: ' + sys.argv[1])
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)
+'@
+function Ia-Python { $p = Join-Path $IaDir 'venv\Scripts\python.exe'; if (Test-Path $p) { return $p } else { return '' } }
+function Ia-Lista($kit) {
+    if (-not (Ia-Python) -or -not (Test-Path (Join-Path $IaDir "$kit.ok"))) { return $false }
+    foreach ($m in $IaKits[$kit].Modelos) { if (-not (Test-Path (Join-Path $IaDir "modelos\$($m.Archivo)"))) { return $false } }
+    return $true
+}
+function Ia-Escribir {
+    [void](New-Item -ItemType Directory -Force $IaDir)
+    [IO.File]::WriteAllText((Join-Path $env:TEMP 'c00lgui_ia_instalar.ps1'), $IaInstalador, (New-Object System.Text.UTF8Encoding($true)))
+    [IO.File]::WriteAllText((Join-Path $IaDir 'c00lgui_ia.py'), $IaTrabajador, (New-Object System.Text.UTF8Encoding($false)))
+}
+function Tal-Instalar-Ia($kit) {
+    $t = $script:tal; $k = $IaKits[$kit]
+    Ia-Escribir
+    $mods = @($k.Modelos | ForEach-Object { "$($_.Url)|$($_.Md5)|$($_.Archivo)|$($_.Mb)" }) -join ';'
+    $t.Exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $t.Pasos = @(, @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $env:TEMP 'c00lgui_ia_instalar.ps1'), '-Dir', $IaDir, '-Paquetes', $k.Paquetes, '-Modelos', $mods, '-Marca', "$kit.ok"))
+    $t.PasoI = 0; $t.DurSal = 0; $t.Salida = ''; $t.PaseLog = ''; $t.Errores = @(); $t.Error = ''; $t.Detalle = ''
+    $t.Que = "INSTALANDO IA ($($k.Nombre.ToUpper()))"; $t.Instalando = $kit
+    $t.Trabajo = 'ia'; $t.Fase = ''; $t.Pct = 0.0; $t.Inicio = [Environment]::TickCount
+    Tal-Log "Primera vez: se instala la IA para $($k.Nombre) (~$($k.Mb) MB, en herramientas\ia). Solo hace falta una vez." 'oscuro'
+    Tal-Lanzar-Paso
+    Tal-Estado; $talTimer.Start()
+}
+
+# ---------- ventana ----------
+function Tal-Estado {
+    if (-not $script:vTal -or $script:vTal.IsDisposed) { return }
+    if ($script:aj.TalModo -eq 'recortar') { $script:aj.TalModo = 'convertir' }   # (antes había RECORTAR; ahora está en el editor)
+    $t = $script:tal; $i = $t.Info; $modo = [string]$script:aj.TalModo
+    $tipo = $(if ($i) { $i.Tipo } else { '' })
+    foreach ($b in $script:talBtnModo) {
+        $no = ($tipo -eq 'imagen' -and $b.Name -notin @('convertir', 'fondo')) -or ($tipo -eq 'imagen' -and $b.Name -eq 'editor') -or ($tipo -in @('video', 'audio') -and $b.Name -eq 'fondo') -or ($tipo -eq 'audio' -and $b.Name -eq 'gif')
+        Dsc-Marcar $b ($b.Name -eq $modo) $no
+    }
+    # opciones de cada herramienta
+    foreach ($b in $script:talBtnTam) { $b.Visible = ($modo -eq 'comprimir'); Dsc-Marcar $b ([int]$b.Name -eq [int]$script:aj.TalTam) }
+    $fmts = $(if ($tipo) { $TalFormatos[$tipo] } else { $TalFormatos.video })
+    for ($n = 0; $n -lt $script:talBtnFmt.Count; $n++) {
+        $b = $script:talBtnFmt[$n]
+        $b.Visible = ($modo -eq 'convertir' -and $n -lt $fmts.Count)
+        if ($n -lt $fmts.Count) { $b.Text = $fmts[$n]; Dsc-Marcar $b ($fmts[$n] -eq $t.Fmt) }
+    }
+    $trozo = ($modo -in @('recortar', 'gif'))
+    $script:talMarcoDesde.Visible = $trozo; $script:talMarcoHasta.Visible = $trozo
+    foreach ($b in $script:talBtnGif) { $b.Visible = ($modo -eq 'gif'); Dsc-Marcar $b ($b.Name -eq [string]$script:aj.TalGif) }
+    $g = $script:talBtnGo
+    if ($t.Trabajo) { $g.Text = 'CANCELAR' }
+    elseif (-not (Dsc-Motor).ff) { $g.Text = 'INSTALAR FFMPEG (DESCARGADOR)' }
+    elseif (-not $i) { $g.Text = 'ELEGIR ARCHIVO' }
+    elseif ($modo -eq 'fondo' -and -not (Ia-Lista 'fondo')) { $g.Text = "INSTALAR IA Y QUITAR FONDO (~$($IaKits.fondo.Mb) MB)" }
+    else { $g.Text = switch ($modo) { 'comprimir' { "COMPRIMIR A $($script:aj.TalTam) MB" } 'convertir' { "CONVERTIR A $($t.Fmt)" } 'recortar' { 'RECORTAR' } 'fondo' { 'QUITAR FONDO' } default { 'CREAR GIF' } } }
+    $script:vTal.Invalidate(); if ($script:talBarra) { $script:talBarra.Invalidate() }
+}
+function Tal-Modo($m) {
+    $i = $script:tal.Info
+    # recortar ya no está aquí: EDITOR abre el editor de vídeo con el archivo del taller
+    if ($m -eq 'editor') {
+        if ($i -and $i.Tipo -eq 'imagen') { Tal-Log 'El editor es para vídeo y audio.' 'rojo'; return }
+        Mostrar-Editor $(if ($i) { $script:tal.Archivo } else { $null }); return
+    }
+    if ($i -and $i.Tipo -eq 'imagen' -and $m -notin @('convertir', 'fondo')) { Tal-Log 'Con imágenes se puede CONVERTIR o QUITAR FONDO.' 'rojo'; return }
+    if ($i -and $i.Tipo -ne 'imagen' -and $m -eq 'fondo') { Tal-Log 'Quitar el fondo es para imágenes.' 'rojo'; return }
+    if ($i -and $i.Tipo -eq 'audio' -and $m -eq 'gif') { Tal-Log 'Un GIF necesita vídeo; esto es solo audio.' 'rojo'; return }
+    $script:aj.TalModo = $m; Guardar-Ajustes; Tal-Estado
+}
+function Tal-Abrir-Carpeta {
+    $u = $script:tal.Ultimo
+    if (-not $u) { $u = $script:tal.Archivo }
+    if ($u -and (Test-Path -LiteralPath $u)) { Start-Process explorer.exe -ArgumentList "/select,`"$u`"" }
+    else { Start-Process explorer.exe -ArgumentList "`"$(Dsc-Carpeta)`"" }
+}
+function Tal-Caja($x, $y, $w) {
+    $marco = New-Object System.Windows.Forms.Panel; $marco.BackColor = (TC 255)
+    $marco.Location = New-Object System.Drawing.Point($x, $y); $marco.Size = New-Object System.Drawing.Size($w, 28)
+    $dentro = New-Object System.Windows.Forms.Panel; $dentro.BackColor = [System.Drawing.Color]::Black
+    $dentro.Location = New-Object System.Drawing.Point(1, 1); $dentro.Size = New-Object System.Drawing.Size(($w - 2), 26)
+    $tb = New-Object System.Windows.Forms.TextBox; $tb.BorderStyle = 'None'; $tb.BackColor = [System.Drawing.Color]::Black; $tb.ForeColor = [System.Drawing.Color]::White
+    $tb.Font = Fnt('Consolas', 10); $tb.Location = New-Object System.Drawing.Point(7, 5); $tb.Size = New-Object System.Drawing.Size(($w - 16), 18)
+    $tb.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $_.SuppressKeyPress = $true; Tal-Go } })
+    $dentro.Controls.Add($tb); $marco.Controls.Add($dentro)
+    return @($marco, $tb)
+}
+function Mostrar-Taller {
+    if (-not $script:tal) { $script:tal = @{ Trabajo = $null; Fase = ''; Pct = 0.0; Archivo = ''; Info = $null; Fmt = 'MP4'; Ultimo = ''; GlitchHasta = 0; GlitchAntes = $false; Errores = @(); Error = '' } }
+    if ($script:vTal -and -not $script:vTal.IsDisposed) { $script:vTal.Show(); $script:vTal.Activate(); Tal-Estado; Tal-Glitch 400; return }
+    $f = New-Object System.Windows.Forms.Form
+    $f.Text = 'c00lgui file w0rkshop'; $f.FormBorderStyle = 'None'; $f.ShowInTaskbar = $false; $f.StartPosition = 'Manual'
+    $f.BackColor = [System.Drawing.Color]::Black; $f.ForeColor = [System.Drawing.Color]::White; $f.Font = Fnt('Arial', 9)
+    $f.Owner = $form; $f.TopMost = $script:aj.Encima; $f.KeyPreview = $true; $f.AllowDrop = $true
+    $f.ClientSize = New-Object System.Drawing.Size($TalW, $TalH)
+    $f.GetType().GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'Instance,NonPublic').SetValue($f, $true, $null)
+
+    $cerrar = Dsc-Boton 'X' ($TalW - 40) 10 28 28 { $script:vTal.Hide() } 10; $cerrar.ForeColor = (TC 255)
+    # archivo
+    $arc = New-Object System.Windows.Forms.Label; $arc.AutoSize = $false; $arc.AutoEllipsis = $true; $arc.TextAlign = 'MiddleLeft'
+    $arc.BackColor = [System.Drawing.Color]::Black; $arc.ForeColor = [System.Drawing.Color]::White; $arc.BorderStyle = 'FixedSingle'; $arc.Font = Fnt('Consolas', 9.5)
+    $arc.Location = New-Object System.Drawing.Point(84, 56); $arc.Size = New-Object System.Drawing.Size(370, 30)
+    $arc.Text = '  (arrastra aquí un archivo)'; $arc.Add_Click({ Tal-Elegir }); $arc.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $script:talArchivo = $arc
+    $bEle = Dsc-Boton 'ELEGIR' 460 56 84 30 { Tal-Elegir }
+    # herramientas
+    $script:talBtnModo = @()
+    $xs = 84
+    foreach ($m in @(@('comprimir', 'COMPRIMIR'), @('convertir', 'CONVERTIR'), @('editor', 'EDITOR ▶'), @('gif', 'GIF'))) {
+        $b = Dsc-Boton $m[1] $xs 116 110 30 ([scriptblock]::Create("Tal-Modo '$($m[0])'")) 9.5
+        $b.Name = [string]$m[0]
+        $script:talBtnModo += $b; $xs += 116
+    }
+    $xs = 84
+    foreach ($m in @(, @('fondo', 'SIN FONDO'))) {   # OJO la coma: @(@(a, b)) se aplana en a, b
+        $b = Dsc-Boton $m[1] $xs 150 110 30 ([scriptblock]::Create("Tal-Modo '$($m[0])'")) 9.5
+        $b.Name = [string]$m[0]
+        $script:talBtnModo += $b; $xs += 116
+    }
+    # opciones: tamaño (comprimir), formato (convertir), trozo (recortar y GIF), calidad (GIF)
+    $script:talBtnTam = @(); $xs = 84
+    foreach ($mb in @(10, 25, 50, 100)) {
+        $b = Dsc-Boton "$mb MB" $xs 192 66 28 ([scriptblock]::Create("`$script:aj.TalTam = $mb; Guardar-Ajustes; Tal-Estado"))
+        $b.Name = [string]$mb
+        $script:talBtnTam += $b; $xs += 72
+    }
+    $script:talBtnFmt = @(); $xs = 84
+    for ($n = 0; $n -lt 6; $n++) {
+        $b = Dsc-Boton 'MP4' $xs 192 70 28 ([scriptblock]::Create("`$script:tal.Fmt = `$script:talBtnFmt[$n].Text; Tal-Estado"))
+        $script:talBtnFmt += $b; $xs += 76
+    }
+    $c1 = Tal-Caja 84 192 90; $script:talMarcoDesde = $c1[0]; $script:talDesde = $c1[1]
+    $c2 = Tal-Caja 204 192 90; $script:talMarcoHasta = $c2[0]; $script:talHasta = $c2[1]
+    $script:talBtnGif = @(); $xs = 84
+    foreach ($q in @(@('ligero', 'LIGERO'), @('normal', 'NORMAL'), @('hd', 'HD'))) {
+        $b = Dsc-Boton $q[1] $xs 230 84 28 ([scriptblock]::Create("`$script:aj.TalGif = '$($q[0])'; Guardar-Ajustes; Tal-Estado"))
+        $b.Name = [string]$q[0]
+        $script:talBtnGif += $b; $xs += 90
+    }
+    # el botón grande
+    $script:talBtnGo = Dsc-Boton 'ELEGIR ARCHIVO' 16 270 528 44 { Tal-Go } 14
+    $script:talBtnGo.Font = Fnt('Arial Black', 14)
+    # barra de progreso (dibujada)
+    $barra = New-Object System.Windows.Forms.PictureBox; $barra.BackColor = [System.Drawing.Color]::Black
+    $barra.Location = New-Object System.Drawing.Point(16, 324); $barra.Size = New-Object System.Drawing.Size(528, 46)
+    $barra.Add_Paint({ Tal-Pintar-Barra $_.Graphics })
+    $script:talBarra = $barra
+    # consola
+    $mlog = New-Object System.Windows.Forms.Panel; $mlog.BackColor = (TC 120)
+    $mlog.Location = New-Object System.Drawing.Point(16, 378); $mlog.Size = New-Object System.Drawing.Size(528, 146)
+    $rt = New-Object System.Windows.Forms.RichTextBox; $rt.ReadOnly = $true; $rt.BorderStyle = 'None'; $rt.DetectUrls = $false
+    $rt.BackColor = (TC 8); $rt.ForeColor = (C 235 235 235); $rt.Font = Fnt('Consolas', 8.5); $rt.ScrollBars = 'Vertical'; $rt.TabStop = $false
+    $rt.Location = New-Object System.Drawing.Point(1, 1); $rt.Size = New-Object System.Drawing.Size(526, 144)
+    $mlog.Controls.Add($rt); $script:talLog = $rt
+    $bCar = Dsc-Boton 'ABRIR CARPETA' 394 540 150 26 { Tal-Abrir-Carpeta } 8
+
+    $f.Controls.AddRange(@($cerrar, $arc, $bEle) + $script:talBtnModo + $script:talBtnTam + $script:talBtnFmt + @($c1[0], $c2[0]) + $script:talBtnGif + @($script:talBtnGo, $barra, $mlog, $bCar))
+    # soltar un archivo en cualquier parte de la ventana
+    $entra = { if ($_.Data.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) { $_.Effect = 'Copy' } }
+    $suelta = { $l = @($_.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop)); if ($l.Count) { $script:vTal.Activate(); Tal-Abrir-Archivo ([string]$l[0]) } }
+    foreach ($c in @($f) + @($f.Controls) + @($rt)) { $c.AllowDrop = $true; $c.Add_DragEnter($entra); $c.Add_DragDrop($suelta) }
+
+    $f.Add_Paint({ Tal-Pintar-Ventana $_.Graphics })
+    $f.Add_MouseDown({ if ($_.Button -eq 'Left') { $script:talArrastre = @($_.X, $_.Y) } })
+    $f.Add_MouseMove({ if ($script:talArrastre -and $_.Button -eq 'Left') { $script:vTal.Left += $_.X - $script:talArrastre[0]; $script:vTal.Top += $_.Y - $script:talArrastre[1] } })
+    $f.Add_MouseUp({ $script:talArrastre = $null })
+    $f.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $script:vTal.Hide() } })
+    # cerrar = esconder: el trabajo sigue (salvo al cerrar el panel: Tal-Cerrar-Todo)
+    $f.Add_FormClosing({ if ($_.CloseReason -eq 'UserClosing' -and -not $script:talSaliendo) { $_.Cancel = $true; $script:vTal.Hide() } })
+
+    Escalar $f
+    # al lado del panel, donde quepa
+    $wa = [System.Windows.Forms.Screen]::FromControl($form).WorkingArea
+    $x = if ($form.Right + $f.Width + 8 -le $wa.Right) { $form.Right + 8 } else { [Math]::Max($wa.Left, $form.Left - $f.Width - 8) }
+    $f.Location = New-Object System.Drawing.Point($x, [Math]::Max($wa.Top, [Math]::Min($form.Top, $wa.Bottom - $f.Height)))
+    $script:vTal = $f
+    $f.Show()
+    Tal-Log 'c00lgui file w0rkshop v1' 'rojo'
+    Tal-Log 'lo que otras webs te cobran, aquí gratis y sin subir nada.' 'oscuro'
+    if (-not (Dsc-Motor).ff) { Tal-Log 'Falta ffmpeg (el motor del descargador). Pulsa el botón grande para instalarlo.' 'rojo' }
+    else { Tal-Log 'Arrastra un vídeo, audio o imagen a esta ventana (o pulsa ELEGIR) y elige qué hacer.' }
+    if ($script:tal.Archivo) { $arc.Text = '  ' + [IO.Path]::GetFileName($script:tal.Archivo) }
+    Tal-Estado; Tal-Glitch 600
+}
+function Tal-Pintar-Ventana($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $rojo = (TC 255)
+    $pen = New-Object System.Drawing.Pen($rojo, 2); $g.DrawRectangle($pen, 1, 1, $TalW - 2, $TalH - 2); $pen.Dispose()
+    $pen = New-Object System.Drawing.Pen((TC 90), 1); $g.DrawLine($pen, 12, 46, $TalW - 12, 46); $g.DrawLine($pen, 12, 532, $TalW - 12, 532); $pen.Dispose()
+    $t = $script:tal
+    $nombre = Tema-Nombre; $txt = $nombre; $dx = 0
+    if ($t -and [Environment]::TickCount -lt $t.GlitchHasta) {
+        $ch = $txt.ToCharArray(); $raras = '#@$%01!?/\'
+        for ($n = 0; $n -lt $ch.Length; $n++) { if ($Rnd.Next(4) -eq 0) { $ch[$n] = $raras[$Rnd.Next($raras.Length)] } }
+        $txt = -join $ch; $dx = $Rnd.Next(-3, 4)
+    }
+    $tn = Tema-Fuente-Nombre $g $nombre ($TalW - 190); $ft = $tn[0]; $ty = $tn[1]
+    $sombra = New-Object System.Drawing.SolidBrush((TC 90)); $br = New-Object System.Drawing.SolidBrush($rojo)
+    $g.DrawString($txt, $ft, $sombra, 14 + 2 + $dx, $ty + 2)
+    $g.DrawString($txt, $ft, $br, 14 + $dx, $ty)
+    $wt = $g.MeasureString($nombre, $ft).Width
+    $fs = FntP('Arial', 8, [System.Drawing.FontStyle]::Bold)
+    $os = New-Object System.Drawing.SolidBrush((TC 140))
+    $g.DrawString('file w0rkshop', $fs, $os, 14 + $wt, 23)
+    $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold)
+    $gris = New-Object System.Drawing.SolidBrush((C 110 110 110)); $claro = New-Object System.Drawing.SolidBrush((C 200 200 200))
+    $fp = FntP('Arial', 7.5); $fi = FntP('Consolas', 8.5)
+    $modo = $(if ($script:aj) { [string]$script:aj.TalModo } else { '' })
+    $g.DrawString('ARCHIVO', $fe, $br, 14, 63)
+    $g.DrawString('HACER', $fe, $br, 14, 124); $g.DrawString('IA', $fe, $br, 14, 158)
+    if ($t -and $t.Info) { $g.DrawString((Tal-Texto-Info), $fi, $claro, 86, 93) }
+    else { $g.DrawString('vídeo, audio o imagen · nunca se toca el original', $fp, $gris, 86, 94) }
+    switch ($modo) {
+        'comprimir' {
+            $g.DrawString('TAMAÑO', $fe, $br, 14, 199)
+            $g.DrawString('Discord gratis: 10 MB', $fp, $gris, 376, 194); $g.DrawString('sale en MP4', $fp, $gris, 376, 207)
+        }
+        'convertir' {
+            $g.DrawString('A', $fe, $br, 14, 199)
+            $g.DrawString('a MP4/MKV/MOV se copia sin recodificar si se puede (al instante)', $fp, $gris, 86, 230)
+        }
+        { $_ -in @('recortar', 'gif') } {
+            $g.DrawString('TROZO', $fe, $br, 14, 199)
+            $g.DrawString('→', $fe, $br, 183, 198)
+            $nota = $(if ($modo -eq 'gif') { 'min:seg · sin HASTA = 10 s' } else { 'min:seg · vacío = desde el principio / hasta el final' })
+            $g.DrawString($nota, $fp, $gris, 304, 200)
+            if ($modo -eq 'gif') {
+                $g.DrawString('CALIDAD', $fe, $br, 14, 237)
+                $q = $TalGifs[[string]$script:aj.TalGif]; if (-not $q) { $q = $TalGifs.normal }
+                $g.DrawString("$($q[0]) px · $($q[1]) fps", $fp, $gris, 356, 238)
+            }
+        }
+        'fondo' {
+            $g.DrawString('SALE', $fe, $br, 14, 199)
+            $g.DrawString('un PNG con el fondo transparente (IA BiRefNet; va por la gráfica si puede)', $fp, $gris, 86, 200)
+            if (-not (Ia-Lista 'fondo')) { $g.DrawString("la primera vez se instala la IA: ~$($IaKits.fondo.Mb) MB en herramientas\ia (una sola vez)", $fp, $gris, 86, 216) }
+        }
+    }
+    $g.DrawString($(if (Ia-Python) { 'motor: ffmpeg del descargador · IA en herramientas\ia' } else { 'motor: ffmpeg del descargador' }), $fp, $gris, 14, 546)
+    foreach ($o in @($fs, $fe, $fp, $fi, $sombra, $br, $os, $gris, $claro)) { $o.Dispose() }
+}
+function Tal-Pintar-Barra($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $t = $script:tal; if (-not $t) { return }
+    $w = 528
+    $estado = $(if ($t.Trabajo) {
+        $q = [string]$t.Que; if ($t.Pasos.Count -gt 1) { $q += "  ·  PASADA $($t.PasoI + 1)/$($t.Pasos.Count)" }; $q
+    } else { switch ($t.Fase) { 'listo' { 'COMPLETADO' } 'error' { 'ERROR' } 'cancelado' { 'CANCELADO' } default { 'LISTO' } } })
+    $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold)
+    $rojo = New-Object System.Drawing.SolidBrush((TC 255))
+    $g.DrawString($estado, $fe, $rojo, 0, 0)
+    $y = 18; $h = 22
+    $g.FillRectangle([System.Drawing.Brushes]::Black, 0, $y, $w, $h)
+    $pct = [Math]::Max(0.0, [Math]::Min(1.0, [double]$t.Pct))
+    if ($t.Fase -eq 'listo' -and -not $t.Trabajo) { $pct = 1.0 }
+    if ($pct -gt 0 -and ($t.Trabajo -or $t.Fase -eq 'listo')) {
+        $ancho = [float]($w * $pct)
+        $deg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF(0, $y, [Math]::Max(1.0, $ancho), $h)), (TC 110), (TCL 20), [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal)
+        $g.FillRectangle($deg, [float]0, [float]$y, $ancho, [float]$h); $deg.Dispose()
+    }
+    $pen = New-Object System.Drawing.Pen((TC 255), 1); $g.DrawRectangle($pen, 0, $y, $w - 1, $h); $pen.Dispose()
+    $fb = FntP('Arial Black', 10)
+    $tp = $(if ($t.Trabajo -or $t.Fase -eq 'listo') { '{0:0}%' -f ($pct * 100) } else { '' })
+    if ($tp) {
+        $sz = $g.MeasureString($tp, $fb)
+        $g.DrawString($tp, $fb, [System.Drawing.Brushes]::Black, ($w - $sz.Width) / 2 + 1, $y + ($h - $sz.Height) / 2 + 1)
+        $g.DrawString($tp, $fb, [System.Drawing.Brushes]::White, ($w - $sz.Width) / 2, $y + ($h - $sz.Height) / 2)
+    }
+    # a la derecha del estado: cuánto falta (si va lo bastante avanzado para calcularlo)
+    if ($t.Trabajo -and $t.Detalle) {
+        $fp = FntP('Consolas', 8.5); $gris = New-Object System.Drawing.SolidBrush((C 200 200 200))
+        $wd = $g.MeasureString([string]$t.Detalle, $fp).Width; $g.DrawString([string]$t.Detalle, $fp, $gris, $w - $wd, 1)
+        $fp.Dispose(); $gris.Dispose()
+    } elseif ($t.Trabajo -and $pct -gt 0.03) {
+        $pasado = ([Environment]::TickCount - $t.Inicio) / 1000.0
+        $der = 'faltan ' + (Dsc-Reloj ([Math]::Max(0, $pasado / $pct - $pasado)))
+        $fp = FntP('Consolas', 8.5); $gris = New-Object System.Drawing.SolidBrush((C 200 200 200))
+        $wd = $g.MeasureString($der, $fp).Width; $g.DrawString($der, $fp, $gris, $w - $wd, 1)
+        $fp.Dispose(); $gris.Dispose()
+    }
+    foreach ($o in @($fe, $rojo, $fb)) { $o.Dispose() }
+}
+function Tal-Cerrar-Todo {
+    try { Tal-Parar } catch {}
+    $talTimer.Stop()
+    if ($script:vTal -and -not $script:vTal.IsDisposed) { $script:talSaliendo = $true; try { $script:vTal.Close(); $script:vTal.Dispose() } catch {} }
+}
+
+# ================= EDITOR DE VÍDEO (c00lgui vide0 edit0r) =================
+# Ventana propia con la estética de c00lgui (Dsc-Boton, Dsc-Marcar, TC/TCL, Tema-Nombre). Se abre con el botón "Editor"
+# (Abrir = 'c00lgui:editor', lo intercepta Lanzar), desde Ajustes o desde el botón EDITOR del taller (con su archivo).
+# LÍNEA DE TIEMPO CON PISTAS (como CapCut, idea del usuario): TEXTO, VÍDEO 2 (encima), VÍDEO 1 (principal), AUDIO 1, AUDIO 2.
+#   Cada cosa de la línea es un ELEMENTO ($script:edi.Items): @{ Id; Pista 'T'/'V2'/'V1'/'A1'/'A2'; Clip (o $null si es
+#   texto); Ini/Fin (segundos del archivo); Pos (dónde empieza en la línea); Vel; Vol; Voz 'normal'/'sinvoz'/'solovoz';
+#   Escala/Sitio (solo VÍDEO 2: tamaño y esquina); Texto/TPos/Dur (solo textos) }.
+#   VÍDEO 1 es "imán": sus clips van seguidos desde 0 (Edi-Empaquetar); en las demás pistas van donde se suelten.
+#   Se ARRASTRAN: el cuerpo mueve (a otro sitio o a otra pista que lo acepte; se pega a bordes y al cabezal), los bordes
+#   recortan. Rueda = desplazar, Ctrl+rueda = zoom. Se sueltan archivos directamente en la pista y el momento que se quiera.
+# VISTA PREVIA: un reloj propio (Stopwatch) manda; Edi-Sincronizar pone en cada "jugador" lo que toca en su pista y lo
+#   corrige si se va más de 0,3 s. Jugadores: 2 MediaElement (VÍDEO 1 y 2, en un Viewbox de 640x360) y 4 MediaPlayer (voz o
+#   música separadas de VÍDEO 1 y 2, AUDIO 1 y 2). Lo que Windows no abre (WEBM...) se convierte en una copia MP4 (proxy).
+#   OJO MediaElement: si no ha sonado nunca ignora Position; al abrir se hace Play()+Pause().
+# LIENZO: la línea es un control propio en C# (EdiLienzo: Panel que puede tener el foco, para la rueda y las flechas).
+#   Los elementos se dibujan en un Bitmap cacheado (Edi-Dibujar-Cache); encima, el cabezal y la "sombra" de lo que se arrastra.
+# SEPARAR VOZ: kit 'voz' de la IA del taller (Kim_Vocal_2, MDX-Net en ONNX). Una vez por clip, en %TEMP%\c00lgui_editor.
+# EXPORTAR: fondo negro de toda la duración y encima cada vídeo con overlay (setpts=PTS+Pos/TB, eof_action=pass), primero
+#   VÍDEO 1 y luego VÍDEO 2; textos con drawtext enable=between(t,a,b); audio = cada elemento con adelay y amix (normalize=0).
+$EdiW = 1000; $EdiH = 722
+$EdiTmp = Join-Path $env:TEMP 'c00lgui_editor'
+$EdiPistas = @(
+    @{ Id = 'T';  Nombre = 'TEXTO';   Alto = 24 }
+    @{ Id = 'V2'; Nombre = 'VÍDEO 2'; Alto = 40 }
+    @{ Id = 'V1'; Nombre = 'VÍDEO 1'; Alto = 54 }
+    @{ Id = 'A1'; Nombre = 'AUDIO 1'; Alto = 34 }
+    @{ Id = 'A2'; Nombre = 'AUDIO 2'; Alto = 34 }
+)
+$EdiLinW = 968; $EdiLinH = 214; $EdiX0 = 66; $EdiAncho = 898   # la línea: cabecera de 66 px y 898 px de tiempo
+$script:vEdi = $null; $script:edi = $null; $script:ediArrastre = $null; $script:ediSaliendo = $false
+$ediTimer = New-Object System.Windows.Forms.Timer; $ediTimer.Interval = 40
+$ediTimer.Add_Tick({ try { Edi-Tick } catch { $script:edi.Msg = "Error interno del editor: $($_.Exception.Message) ($($_.InvocationInfo.ScriptLineNumber))"; $script:edi.MsgRojo = $true; Edi-Repintar-Estado } })
+
+function Edi-Asegurar-Tipos {
+    Add-Type -AssemblyName WindowsFormsIntegration, PresentationCore, PresentationFramework, WindowsBase
+    if (-not ('EdiOnda' -as [type])) {
+        Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
+using System.Windows.Forms;
+public static class EdiOnda {
+    // muestras s16le mono -> pico (0..1) de cada bloque de 'por' muestras
+    public static float[] Picos(byte[] b, int por) {
+        int n = b.Length / 2; int m = (n + por - 1) / por; float[] r = new float[m];
+        for (int i = 0; i < n; i++) {
+            int v = (short)(b[2 * i] | (b[2 * i + 1] << 8)); if (v < 0) v = -v;
+            float f = v / 32768f; int k = i / por; if (f > r[k]) r[k] = f;
+        }
+        return r;
+    }
+}
+// panel que puede tener el foco (para la rueda del ratón y las flechas) y se pinta sin parpadeo
+public class EdiLienzo : Panel {
+    public EdiLienzo() {
+        SetStyle(ControlStyles.Selectable | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        TabStop = true;
+    }
+    protected override bool IsInputKey(Keys k) { return true; }
+}
+'@
+    }
+}
+function Edi-Reloj($s) {
+    $s = [Math]::Max(0.0, [double]$s); $m = [Math]::Floor($s / 60); $r = $s - 60 * $m
+    return ('{0}:{1:00.0}' -f $m, ([Math]::Floor($r * 10) / 10)).Replace(',', '.')   # OJO: sin el paréntesis, la coma va antes que la división
+}
+# ruta -> Uri de archivo (con # o % en el nombre, [Uri] a secas se equivoca)
+function Edi-Uri($r) { return (New-Object System.Uri(('file:///' + $r.Replace('\', '/').Replace('%', '%25').Replace('#', '%23')))) }
+function Edi-Ruta-Filtro($r) { return "'" + ($r.Replace('\', '/').Replace(':', '\:').Replace("'", "\'")) + "'" }
+function Edi-Msg($texto, $rojo = $false) { $script:edi.Msg = $texto; $script:edi.MsgRojo = $rojo; Edi-Repintar-Estado }
+function Edi-Repintar-Estado { if ($script:ediEstado -and -not $script:ediEstado.IsDisposed) { $script:ediEstado.Invalidate() } }
+function Edi-Repintar-Linea { if ($script:ediLinea -and -not $script:ediLinea.IsDisposed) { $script:ediLinea.Invalidate() } }
+
+# ---------- elementos ----------
+function Edi-Dur($it) { if ($it.Pista -eq 'T') { return [double]$it.Dur } else { return ($it.Fin - $it.Ini) / $it.Vel } }
+function Edi-Fin-De($it) { return $it.Pos + (Edi-Dur $it) }
+function Edi-Total { $t = 0.0; foreach ($it in $script:edi.Items) { $f = Edi-Fin-De $it; if ($f -gt $t) { $t = $f } }; return $t }
+function Edi-De($pista) { return @($script:edi.Items | Where-Object { $_.Pista -eq $pista } | Sort-Object { $_.Pos }) }
+function Edi-Sel { $e = $script:edi; foreach ($it in $e.Items) { if ($it.Id -eq $e.Sel) { return $it } }; return $null }
+function Edi-En($pista, $t) { foreach ($it in $script:edi.Items) { if ($it.Pista -eq $pista -and $t -ge $it.Pos -and $t -lt (Edi-Fin-De $it) - 0.0005) { return $it } }; return $null }
+function Edi-Nuevo($datos) { $script:edi.NextId++; $datos.Id = $script:edi.NextId; [void]$script:edi.Items.Add($datos); return $datos }
+# VÍDEO 1 = imán: sus clips seguidos desde 0, en el orden de su Pos
+function Edi-Empaquetar {
+    $t = 0.0
+    foreach ($it in (Edi-De 'V1')) { $it.Pos = $t; $t += Edi-Dur $it }
+}
+# ¿cabe [a, b) en la pista sin pisar a nadie? (no se usa en VÍDEO 1)
+function Edi-Libre($pista, $a, $b, $salvo) {
+    foreach ($it in $script:edi.Items) {
+        if ($it.Pista -ne $pista -or $it.Id -eq $salvo) { continue }
+        if ($a -lt (Edi-Fin-De $it) - 0.001 -and $b -gt $it.Pos + 0.001) { return $false }
+    }
+    return $true
+}
+# qué pistas aceptan un elemento: textos solo TEXTO; audio solo AUDIO; vídeo en VÍDEO 1/2 o en AUDIO (solo su sonido)
+function Edi-Acepta($pista, $it) {
+    if ($it.Pista -eq 'T') { return $pista -eq 'T' }
+    if ($pista -eq 'T') { return $false }
+    if ($pista -in @('V1', 'V2')) { return $it.Clip.Info.Tipo -eq 'video' }
+    return [bool]$it.Clip.Info.ACod
+}
+
+# ---------- deshacer ----------
+function Edi-Apuntar {
+    $e = $script:edi
+    [void]$e.Deshacer.Add(@{ Items = @($e.Items | ForEach-Object { $_.Clone() }); Sel = $e.Sel })
+    while ($e.Deshacer.Count -gt 60) { $e.Deshacer.RemoveAt(0) }
+}
+function Edi-Deshacer {
+    $e = $script:edi; if (-not $e.Deshacer.Count) { Edi-Msg 'No hay nada que deshacer.'; return }
+    $u = $e.Deshacer[$e.Deshacer.Count - 1]; $e.Deshacer.RemoveAt($e.Deshacer.Count - 1)
+    $e.Items.Clear(); foreach ($it in $u.Items) { [void]$e.Items.Add($it) }
+    $e.Sel = $u.Sel
+    Edi-Cambio; Edi-Ir $e.T $false; Edi-Msg 'deshecho.'
+}
+
+# ---------- clips ----------
+function Edi-Clip($r) {
+    $e = $script:edi
+    foreach ($x in $e.Clips) { if ($x.Ruta -eq $r) { return $x } }
+    $info = Medio-Info $r
+    if ($info.Tipo -notin @('video', 'audio') -or $info.Dur -le 0.05) { Edi-Msg "No se puede editar «$([IO.Path]::GetFileName($r))» (tiene que ser vídeo o audio)." $true; return $null }
+    $id = ([Math]::Abs([long](($r + (Get-Item -LiteralPath $r).LastWriteTimeUtc.Ticks).GetHashCode()))).ToString('x8')
+    $c = @{ Ruta = $r; Id = $id; Info = $info; Prev = $r; Tira = $null; Picos = $null; Voz = ''; Mus = ''; Proxy = $false; Nombre = [IO.Path]::GetFileName($r) }
+    [void]$e.Clips.Add($c)
+    if ($info.Tipo -eq 'video') { Edi-Encolar-Tira $c }
+    if ($info.ACod) { Edi-Encolar-Onda $c }
+    return $c
+}
+# añade archivos; con $pista/$t (soltados en la línea) van ahí; si no, el vídeo al final de VÍDEO 1 y el audio a AUDIO 1/2
+function Edi-Anadir($rutas, $pista = '', [double]$t = -1.0) {
+    $e = $script:edi; $n = 0
+    if (-not (Tal-Ffprobe)) { Edi-Msg 'Falta ffmpeg: instálalo desde el descargador (te lo abro).' $true; Mostrar-Descargador; return }
+    foreach ($r in @($rutas)) {
+        if (-not $r -or -not (Test-Path -LiteralPath $r -PathType Leaf)) { continue }
+        $c = Edi-Clip $r; if (-not $c) { continue }
+        if ($n -eq 0) { Edi-Apuntar }
+        $it = @{ Pista = ''; Clip = $c; Ini = 0.0; Fin = [double]$c.Info.Dur; Pos = 0.0; Vel = 1.0; Vol = 1.0; Voz = 'normal'; Escala = 0.5; Sitio = 'ad'; Texto = ''; TPos = 'abajo'; Dur = 0.0 }
+        $d = Edi-Dur $it
+        $p = $pista
+        if ($p -and -not (Edi-Acepta $p $it)) { $p = '' }
+        if ($p -eq 'V1' -or (-not $p -and $c.Info.Tipo -eq 'video')) {
+            $it.Pista = 'V1'
+            # en VÍDEO 1 se mete en el hueco más cercano a donde se soltó (o al final)
+            $it.Pos = $(if ($t -ge 0) { $t - 0.001 } else { 1e9 })
+        } else {
+            $cands = @(if ($p) { $p } else { 'A1'; 'A2' })   # OJO: con $(...) un solo texto + @(...) se JUNTA como texto
+            $tt = $(if ($t -ge 0) { $t } else { $e.T })
+            $hecho = $false
+            foreach ($q in @($cands) + @('A1', 'A2')) {
+                if (-not (Edi-Acepta $q $it)) { continue }
+                if (Edi-Libre $q $tt ($tt + $d) 0) { $it.Pista = [string]$q; $it.Pos = [double]$tt; $hecho = $true; break }
+            }
+            if (-not $hecho) {
+                # al final de la pista pedida (o de AUDIO 1)
+                $q = $(if ($p) { $p } else { 'A1' }); $fin = 0.0; foreach ($x in (Edi-De $q)) { $f = Edi-Fin-De $x; if ($f -gt $fin) { $fin = $f } }
+                $it.Pista = $q; $it.Pos = $fin
+            }
+        }
+        $it = Edi-Nuevo $it
+        if ($it.Pista -eq 'V1') { Edi-Empaquetar }
+        $e.Sel = $it.Id
+        if ($t -ge 0) { $t = (Edi-Fin-De $it) }
+        $n++
+    }
+    if ($n) {
+        Edi-Cambio
+        if ($e.Items.Count -eq $n) { Edi-Ajustar }
+        Edi-Msg ("{0} clip(s) añadido(s). Proyecto: {1}" -f $n, (Edi-Reloj (Edi-Total)))
+        Edi-Ir $e.T $false
+    }
+}
+function Edi-Elegir {
+    $od = New-Object System.Windows.Forms.OpenFileDialog; $od.Multiselect = $true
+    $od.Title = 'Añadir vídeos o audios al proyecto'
+    $od.Filter = 'Vídeo o audio|*.mp4;*.mkv;*.webm;*.mov;*.avi;*.wmv;*.flv;*.m4v;*.ts;*.gif;*.mp3;*.wav;*.flac;*.m4a;*.ogg;*.opus;*.aac;*.wma|Todos|*.*'
+    $od.InitialDirectory = $(if ($script:edi.Clips.Count) { Split-Path $script:edi.Clips[0].Ruta } else { Dsc-Carpeta })
+    if ($od.ShowDialog($script:vEdi) -eq 'OK') { Edi-Anadir $od.FileNames }
+    $od.Dispose()
+}
+function Edi-Texto-Nuevo {
+    $e = $script:edi
+    $d = 3.0; $t = $e.T
+    if (-not (Edi-Libre 'T' $t ($t + $d) 0)) { Edi-Msg 'Ya hay un texto en ese momento: mueve el cabezal a un hueco de la pista TEXTO.' $true; return }
+    Edi-Apuntar
+    $it = Edi-Nuevo @{ Pista = 'T'; Clip = $null; Ini = 0.0; Fin = 0.0; Pos = $t; Vel = 1.0; Vol = 1.0; Voz = 'normal'; Escala = 1.0; Sitio = 'centro'; Texto = 'TEXTO'; TPos = 'abajo'; Dur = $d }
+    $e.Sel = $it.Id; Edi-Cambio; Edi-Ir $t $false
+    $script:ediTxt.Focus(); $script:ediTxt.SelectAll()
+    Edi-Msg 'texto añadido: escríbelo a la derecha; arrastra sus bordes para que dure más o menos.'
+}
+
+# ---------- trabajos en segundo plano (miniaturas, onda, copias para la vista previa) ----------
+function Edi-Encolar($exe, $argumentos, $fin, $clip) { [void]$script:edi.Cola.Add(@{ Exe = $exe; Args = $argumentos; Fin = $fin; Clip = $clip }); $ediTimer.Start() }
+function Edi-Encolar-Tira($c) {
+    [void](New-Item -ItemType Directory -Force $EdiTmp)
+    $sal = Join-Path $EdiTmp "$($c.Id)_tira.jpg"; $c.TiraRuta = $sal
+    $n = 40; $fps = ('{0}' -f ($n / [Math]::Max(0.5, $c.Info.Dur))).Replace(',', '.')
+    # con vídeos largos solo se leen los fotogramas clave (rápido); en los cortos hay muy pocos y la tira salía negra
+    $clave = $(if ($c.Info.Dur -gt 300) { @('-skip_frame', 'nokey') } else { @() })
+    Edi-Encolar (Dsc-Motor).ff (@('-y', '-v', 'error') + $clave + @('-i', $c.Ruta, '-an', '-vf', "fps=$fps,scale=80:45:force_original_aspect_ratio=increase,crop=80:45,tile=${n}x1", '-frames:v', '1', $sal)) {
+        param($j)
+        if (Test-Path -LiteralPath $j.Clip.TiraRuta) { try { $b = [System.Drawing.Image]::FromFile($j.Clip.TiraRuta); $j.Clip.Tira = New-Object System.Drawing.Bitmap($b); $b.Dispose() } catch {} }
+        Edi-Cambio
+    } $c
+}
+function Edi-Encolar-Onda($c) {
+    [void](New-Item -ItemType Directory -Force $EdiTmp)
+    $sal = Join-Path $EdiTmp "$($c.Id)_onda.raw"; $c.OndaRuta = $sal
+    Edi-Encolar (Dsc-Motor).ff @('-y', '-v', 'error', '-i', $c.Ruta, '-vn', '-ac', '1', '-ar', '4000', '-f', 's16le', $sal) {
+        param($j)
+        if (Test-Path -LiteralPath $j.Clip.OndaRuta) { try { $j.Clip.Picos = [EdiOnda]::Picos([IO.File]::ReadAllBytes($j.Clip.OndaRuta), 200) } catch {} }   # 20 picos por segundo
+        Edi-Cambio
+    } $c
+}
+function Edi-Encolar-Proxy($c) {
+    if ($c.Proxy) { return }
+    $c.Proxy = $true
+    [void](New-Item -ItemType Directory -Force $EdiTmp)
+    $sal = Join-Path $EdiTmp "$($c.Id)_vista.mp4"; $c.ProxyRuta = $sal
+    $a = $(if ($c.Info.Tipo -eq 'video') { @('-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28', '-pix_fmt', 'yuv420p', '-vf', 'scale=-2:min(ih\,720)') } else { @('-vn') })
+    Edi-Msg "Windows no sabe enseñar «$($c.Nombre)»: preparando una copia para la vista previa..."
+    Edi-Encolar (Dsc-Motor).ff (@('-y', '-v', 'error', '-i', $c.Ruta) + $a + @('-c:a', 'aac', '-b:a', '160k', $sal)) {
+        param($j)
+        if (Test-Path -LiteralPath $j.Clip.ProxyRuta) { $j.Clip.Prev = $j.Clip.ProxyRuta; Edi-Msg "vista previa de «$($j.Clip.Nombre)» lista."; Edi-Ir $script:edi.T $script:edi.Tocando }
+        else { Edi-Msg "No se ha podido preparar la vista previa de «$($j.Clip.Nombre)» (al exportar sí saldrá)." $true }
+    } $c
+}
+function Edi-Cola-Tick {
+    $e = $script:edi
+    if ($e.ColaProc) {
+        if (-not $e.ColaProc.HasExited) { return }
+        $j = $e.ColaJob; $e.ColaProc.Dispose(); $e.ColaProc = $null; $e.ColaJob = $null
+        try { & $j.Fin $j } catch {}
+    }
+    if (-not $e.Cola.Count) { return }
+    $j = $e.Cola[0]; $e.Cola.RemoveAt(0)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $j.Exe; $psi.Arguments = (@($j.Args | ForEach-Object { Dsc-Arg $_ }) -join ' ')
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardError = $true
+    try { $p = [System.Diagnostics.Process]::Start($psi); [void]$p.StandardError.ReadToEndAsync(); $e.ColaProc = $p; $e.ColaJob = $j } catch {}
+}
+
+# ---------- trabajo principal (exportar, separar voz, instalar IA): uno a la vez, con barra ----------
+function Edi-Lanzar($exe, $argumentos, $que, $dur, $fin) {
+    $e = $script:edi
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.Arguments = (@($argumentos | ForEach-Object { Dsc-Arg $_ }) -join ' ')
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8; $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    $psi.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'; $psi.EnvironmentVariables['PYTHONUTF8'] = '1'
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $e.Proc = $p; $e.TOut = $p.StandardOutput.ReadLineAsync(); $e.TErr = $p.StandardError.ReadLineAsync()
+    $e.Trabajo = $que; $e.Pct = 0.0; $e.Dur = $dur; $e.Fin = $fin; $e.Errores = @(); $e.Detalle = ''; $e.Inicio = [Environment]::TickCount
+    $script:ediBtnExp.Text = 'CANCELAR'
+    $ediTimer.Start(); Edi-Repintar-Estado
+}
+function Edi-Leer {
+    $e = $script:edi
+    for ($n = 0; $n -lt 300; $n++) {
+        $hubo = $false
+        if ($e.TOut -and $e.TOut.IsCompleted) {
+            $l = $null; try { $l = $e.TOut.Result } catch {}
+            if ($null -eq $l) { $e.TOut = $null } else {
+                if ($l -match '^out_time_(us|ms)=(\d+)') { if ($e.Dur -gt 0) { $e.Pct = [Math]::Min(1.0, [double]$Matches[2] / 1000000.0 / $e.Dur) } }
+                elseif ($l.StartsWith('C00LPCT|')) { $e.Pct = [Math]::Max(0.0, [Math]::Min(1.0, (Dsc-Num $l.Substring(8)))) }
+                elseif ($l -match '^C00LIA\|([^|]*)\|(.*)$') { $e.Pct = [Math]::Max(0.0, [Math]::Min(1.0, (Dsc-Num $Matches[1]))); $e.Detalle = $Matches[2] }
+                elseif ($l.StartsWith('C00LLOG|')) { $e.Detalle = $l.Substring(8) }
+                elseif ($l.StartsWith('C00LINFO|')) { $e.Detalle = $l.Substring(9) }
+                $e.TOut = $e.Proc.StandardOutput.ReadLineAsync(); $hubo = $true
+            }
+        }
+        if ($e.TErr -and $e.TErr.IsCompleted) {
+            $l = $null; try { $l = $e.TErr.Result } catch {}
+            if ($null -eq $l) { $e.TErr = $null } else { if ($l.Trim()) { $e.Errores += $l.Trim() }; $e.TErr = $e.Proc.StandardError.ReadLineAsync(); $hubo = $true }
+        }
+        if (-not $hubo) { break }
+    }
+    return (-not $e.TOut -and -not $e.TErr -and $e.Proc.HasExited)
+}
+function Edi-Cancelar {
+    $e = $script:edi; if (-not $e.Trabajo) { return }
+    try { if ($e.Proc -and -not $e.Proc.HasExited) { Start-Process taskkill.exe -ArgumentList "/T /F /PID $($e.Proc.Id)" -WindowStyle Hidden -Wait } } catch {}
+    try { if ($e.Salida -and $e.Trabajo -like 'EXPORTANDO*' -and (Test-Path -LiteralPath $e.Salida)) { [IO.File]::Delete($e.Salida) } } catch {}
+    $e.Proc = $null; $e.TOut = $null; $e.TErr = $null; $e.Trabajo = $null; $e.Fin = $null
+    $script:ediBtnExp.Text = 'EXPORTAR'; Edi-Msg 'cancelado.' $true
+}
+function Edi-Fin-Trabajo {
+    $e = $script:edi
+    $cod = $e.Proc.ExitCode; $e.Proc.Dispose(); $e.Proc = $null
+    $fin = $e.Fin; $e.Fin = $null; $e.Trabajo = $null; $e.Detalle = ''
+    $script:ediBtnExp.Text = 'EXPORTAR'
+    if ($cod -ne 0) { Edi-Msg "Ha fallado: $(@($e.Errores | Select-Object -Last 2) -join ' | ')" $true; return }
+    & $fin
+}
+
+# ---------- separar voz (IA) ----------
+function Edi-Voz($modo) {
+    $it = Edi-Sel; if (-not $it -or $it.Pista -eq 'T') { return }
+    if ($modo -ne 'normal' -and -not $it.Clip.Info.ACod) { Edi-Msg 'Este clip no tiene sonido.' $true; return }
+    Edi-Apuntar; $it.Voz = $modo; Edi-Cambio
+    if ($modo -eq 'normal') { Edi-Ir $script:edi.T $script:edi.Tocando; return }
+    Edi-Preparar-Voz $it.Clip
+}
+function Edi-Preparar-Voz($c) {
+    $e = $script:edi
+    if ($c.Voz -and (Test-Path -LiteralPath $c.Voz)) { Edi-Ir $e.T $e.Tocando; return }
+    if ($e.Trabajo) { Edi-Msg 'Cuando acabe lo que está haciendo, vuelve a elegir SIN VOZ / SOLO VOZ.' $true; return }
+    $e.VozClip = $c
+    if (-not (Ia-Lista 'voz')) {
+        Ia-Escribir
+        $k = $IaKits.voz
+        $mods = @($k.Modelos | ForEach-Object { "$($_.Url)|$($_.Md5)|$($_.Archivo)|$($_.Mb)" }) -join ';'
+        Edi-Msg "Primera vez: se instala la IA que separa voces (~$($k.Mb) MB en herramientas\ia). Solo una vez."
+        Edi-Lanzar (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $env:TEMP 'c00lgui_ia_instalar.ps1'), '-Dir', $IaDir, '-Paquetes', $k.Paquetes, '-Modelos', $mods, '-Marca', 'voz.ok') 'INSTALANDO IA (SEPARAR VOCES)' 0 {
+            if (Ia-Lista 'voz') { Edi-Msg 'IA de voces instalada.'; Edi-Preparar-Voz $script:edi.VozClip } else { Edi-Msg 'No se ha podido instalar la IA. ¿Hay internet?' $true }
+        }
+        return
+    }
+    Ia-Escribir
+    [void](New-Item -ItemType Directory -Force $EdiTmp)
+    $v = Join-Path $EdiTmp "$($c.Id)_voz.wav"; $m = Join-Path $EdiTmp "$($c.Id)_musica.wav"
+    $e.VozSal = @($v, $m)
+    Edi-Lanzar (Ia-Python) @((Join-Path $IaDir 'c00lgui_ia.py'), 'voz', (Join-Path $IaDir "modelos\$($IaKits.voz.Modelos[0].Archivo)"), (Dsc-Motor).ff, $c.Ruta, $v, $m) "SEPARANDO VOZ Y MÚSICA (IA) · $($c.Nombre)" 0 {
+        $e = $script:edi; $c = $e.VozClip
+        if ((Test-Path -LiteralPath $e.VozSal[0]) -and (Test-Path -LiteralPath $e.VozSal[1])) {
+            $c.Voz = $e.VozSal[0]; $c.Mus = $e.VozSal[1]
+            Edi-Msg "voz y música separadas en $([Math]::Round(([Environment]::TickCount - $e.Inicio) / 1000.0)) s ($($c.Nombre))."; Edi-Ir $e.T $e.Tocando
+            Gratis-Avisar 'Voz y música separadas.'
+        } else { Edi-Msg 'La IA no ha dejado los archivos de voz y música.' $true }
+    }
+}
+
+# ---------- vista previa: reloj propio + un "jugador" por pista ----------
+function Edi-Jug-Pos($j) { return $j.Obj.Position.TotalSeconds }
+function Edi-Jug-Abrir($j, $src) {
+    $j.Fuente = $src; $j.Abierto = $false
+    if ($j.Video) { $j.Obj.Source = (Edi-Uri $src); $j.Obj.Pause() } else { $j.Obj.Open((Edi-Uri $src)) }
+}
+function Edi-Jug-Abierto($obj) {
+    foreach ($j in $script:ediJug) {
+        if (-not [object]::ReferenceEquals($j.Obj, $obj)) { continue }
+        # OJO: si no ha sonado nunca, ignora Position y al darle a Play empieza desde 0: se arranca y se para
+        $j.Obj.Play(); $j.Obj.Pause(); $j.Abierto = $true
+        Edi-Sincronizar $true
+    }
+}
+function Edi-Jug-Fallo($obj) {
+    foreach ($j in $script:ediJug) {
+        if (-not [object]::ReferenceEquals($j.Obj, $obj)) { continue }
+        foreach ($c in $script:edi.Clips) { if ($c.Prev -eq $j.Fuente -and -not $c.Proxy) { Edi-Encolar-Proxy $c; return } }
+    }
+}
+# qué tiene que sonar/verse en cada jugador en el instante T; $exacto = buscar la posición justa (al saltar o en pausa)
+function Edi-Sincronizar($exacto) {
+    $e = $script:edi; $T = $e.T; $toca = $e.Tocando
+    foreach ($j in $script:ediJug) {
+        $it = Edi-En $j.Pista $T
+        $src = ''
+        if ($it) {
+            $stem = $(if ($it.Voz -eq 'sinvoz') { $it.Clip.Mus } elseif ($it.Voz -eq 'solovoz') { $it.Clip.Voz } else { '' })
+            if ($j.Video) { $src = $it.Clip.Prev }
+            elseif ($j.Pista -in @('V1', 'V2')) { $src = $stem }          # el sonido del vídeo lo pone su MediaElement, salvo voz/música separadas
+            else { $src = $(if ($stem) { $stem } else { $it.Clip.Prev }) }
+        }
+        if ($j.Video) {
+            $j.Obj.Visibility = $(if ($src) { 'Visible' } else { 'Hidden' })
+            if ($it) { $j.Obj.IsMuted = ($it.Voz -ne 'normal' -and [bool]$(if ($it.Voz -eq 'sinvoz') { $it.Clip.Mus } else { $it.Clip.Voz })) }
+            if ($it -and $j.Pista -eq 'V2') {
+                $j.Obj.Width = 640 * $it.Escala; $j.Obj.Height = 360 * $it.Escala
+                $j.Obj.HorizontalAlignment = $(if ($it.Escala -ge 1 -or $it.Sitio -eq 'centro') { 'Center' } elseif ($it.Sitio -in @('ai', 'bi')) { 'Left' } else { 'Right' })
+                $j.Obj.VerticalAlignment = $(if ($it.Escala -ge 1 -or $it.Sitio -eq 'centro') { 'Center' } elseif ($it.Sitio -in @('ai', 'ad')) { 'Top' } else { 'Bottom' })
+            }
+        }
+        if (-not $src) { if ($j.Fuente) { try { $j.Obj.Pause() } catch {} }; $j.Item = 0; continue }
+        $pos = $it.Ini + ($T - $it.Pos) * $it.Vel
+        $j.Obj.SpeedRatio = $it.Vel
+        $j.Obj.Volume = [Math]::Min(1.0, $it.Vol)
+        if ($j.Fuente -ne $src) { Edi-Jug-Abrir $j $src; $j.Item = $it.Id; continue }
+        if (-not $j.Abierto) { continue }
+        $deriva = [Math]::Abs((Edi-Jug-Pos $j) - $pos)
+        if ($exacto -or $j.Item -ne $it.Id -or $deriva -gt 0.3) { $j.Obj.Position = [TimeSpan]::FromSeconds($pos) }
+        $j.Item = $it.Id
+        if ($toca) { $j.Obj.Play() } else { $j.Obj.Pause() }
+    }
+    # textos (uno por sitio) y el aviso de "solo audio"
+    foreach ($sitio in @('arriba', 'centro', 'abajo')) {
+        $l = @($e.Items | Where-Object { $_.Pista -eq 'T' -and $_.TPos -eq $sitio -and $T -ge $_.Pos -and $T -lt (Edi-Fin-De $_) } | ForEach-Object { $_.Texto })
+        $script:ediTextos[$sitio].Text = ($l -join "`n")
+    }
+    $v1 = Edi-En 'V1' $T; $v2 = Edi-En 'V2' $T
+    $script:ediSoloAudio.Text = $(if (-not $v1 -and -not $v2 -and $e.Items.Count) { '♪' } else { '' })
+}
+function Edi-Ir($t, $tocar) {
+    $e = $script:edi; if (-not $script:ediJug) { return }
+    $e.T = [Math]::Max(0.0, [Math]::Min([double]$t, (Edi-Total)))
+    $e.Tocando = [bool]$tocar -and $e.Items.Count
+    if ($e.Tocando) { $e.T0 = $e.T; $script:ediReloj.Restart(); $ediTimer.Start() }
+    $script:ediBtnPlay.Text = $(if ($e.Tocando) { '❚❚' } else { '▶' })
+    Edi-Sincronizar $true
+    Edi-Seguir-Cabezal; Edi-Repintar-Linea; Edi-Repintar-Hora
+}
+function Edi-Play {
+    $e = $script:edi; if (-not $e.Items.Count) { Edi-Elegir; return }
+    if ($e.Tocando) { Edi-Ir $e.T $false; return }
+    $t = $e.T; if ($t -ge (Edi-Total) - 0.05) { $t = 0.0 }
+    Edi-Ir $t $true
+}
+function Edi-Repintar-Hora { if ($script:vEdi -and -not $script:vEdi.IsDisposed) { $script:vEdi.Invalidate((New-Object System.Drawing.Rectangle([int](160 * $script:K), [int](424 * $script:K), [int](150 * $script:K), [int](30 * $script:K)))) } }
+# mientras suena, la línea se desplaza para que el cabezal no se salga
+function Edi-Seguir-Cabezal {
+    $e = $script:edi; $vis = $EdiAncho / $e.Pps
+    if ($e.T -lt $e.Scroll -or $e.T -gt $e.Scroll + $vis * 0.95) { $e.Scroll = [Math]::Max(0.0, $e.T - $vis * 0.1); $script:ediCache = $null }
+}
+function Edi-Tick {
+    $e = $script:edi; if (-not $e) { $ediTimer.Stop(); return }
+    Edi-Cola-Tick
+    if ($e.Trabajo -and $e.Proc) { if (Edi-Leer) { Edi-Fin-Trabajo } }
+    if ($e.Tocando) {
+        $e.T = $e.T0 + $script:ediReloj.Elapsed.TotalSeconds
+        $tot = Edi-Total
+        if ($e.T -ge $tot) { Edi-Ir $tot $false }
+        else { Edi-Sincronizar $false; Edi-Seguir-Cabezal; Edi-Repintar-Linea; Edi-Repintar-Hora }
+    }
+    $ahora = [Environment]::TickCount
+    $vivo = $script:vEdi -and -not $script:vEdi.IsDisposed -and $script:vEdi.Visible
+    if ($vivo -and ($ahora -lt $e.GlitchHasta -or $e.GlitchAntes)) { $script:vEdi.Invalidate((New-Object System.Drawing.Rectangle(0, 0, $script:vEdi.Width, [int](46 * $script:K)))) }
+    $e.GlitchAntes = ($ahora -lt $e.GlitchHasta)
+    if ($e.Trabajo) { Edi-Repintar-Estado }
+    if (-not $e.Tocando -and -not $e.Trabajo -and -not $e.ColaProc -and -not $e.Cola.Count -and -not $e.GlitchAntes) { $ediTimer.Stop() }
+}
+
+# ---------- editar ----------
+function Edi-Cambio {
+    # algo ha cambiado: se rehace el dibujo de la línea y el panel del elemento elegido
+    $script:ediCache = $null
+    $e = $script:edi
+    if (-not (Edi-Sel)) { $e.Sel = 0 }
+    $e.T = [Math]::Min($e.T, (Edi-Total))
+    Edi-Estado-Panel; Edi-Repintar-Linea; Edi-Repintar-Hora
+}
+# el elemento que se corta/recorta: el elegido si el cabezal está encima; si no, el de VÍDEO 1 bajo el cabezal
+function Edi-Objetivo {
+    $e = $script:edi; $s = Edi-Sel
+    if ($s -and $e.T -gt $s.Pos -and $e.T -lt (Edi-Fin-De $s)) { return $s }
+    return (Edi-En 'V1' $e.T)
+}
+function Edi-Cortar {
+    $e = $script:edi; $it = Edi-Objetivo
+    if (-not $it) { Edi-Msg 'Pon el cabezal encima del clip que quieras cortar (y elígelo).' $true; return }
+    $dt = $e.T - $it.Pos
+    if ($dt -lt 0.1 -or (Edi-Dur $it) - $dt -lt 0.1) { Edi-Msg 'Pon el cabezal más dentro del clip para cortarlo (no en un borde).' $true; return }
+    Edi-Apuntar
+    $b = $it.Clone(); $b.Pos = $e.T
+    if ($it.Pista -eq 'T') { $b.Dur = $it.Dur - $dt; $it.Dur = $dt }
+    else { $p = $it.Ini + $dt * $it.Vel; $b.Ini = $p; $it.Fin = $p }
+    $b = Edi-Nuevo $b
+    if ($it.Pista -eq 'V1') { Edi-Empaquetar }
+    $e.Sel = $b.Id; Edi-Cambio; Edi-Msg "cortado en $(Edi-Reloj $e.T)."
+}
+function Edi-Recortar($lado) {
+    $e = $script:edi; $it = Edi-Objetivo
+    if (-not $it) { Edi-Msg 'Pon el cabezal encima del clip que quieras recortar.' $true; return }
+    $dt = $e.T - $it.Pos
+    if ($dt -lt 0.05 -or (Edi-Dur $it) - $dt -lt 0.05) { Edi-Msg 'Pon el cabezal dentro del clip, donde quieras cortar.' $true; return }
+    Edi-Apuntar
+    if ($lado -eq 'antes') {
+        if ($it.Pista -eq 'T') { $it.Dur -= $dt } else { $it.Ini += $dt * $it.Vel }
+        $it.Pos = $e.T
+    } else {
+        if ($it.Pista -eq 'T') { $it.Dur = $dt } else { $it.Fin = $it.Ini + $dt * $it.Vel }
+    }
+    if ($it.Pista -eq 'V1') { Edi-Empaquetar }
+    $e.Sel = $it.Id; Edi-Cambio; Edi-Ir $(if ($lado -eq 'antes') { $it.Pos } else { $e.T }) $false
+    Edi-Msg 'recortado.'
+}
+function Edi-Borrar {
+    $e = $script:edi; $it = Edi-Sel; if (-not $it) { return }
+    Edi-Apuntar; $e.Items.Remove($it)
+    if ($it.Pista -eq 'V1') { Edi-Empaquetar }
+    $e.Sel = 0; Edi-Cambio; Edi-Ir $e.T $false
+    Edi-Msg 'borrado (DESHACER lo recupera).'
+}
+function Edi-Poner($campo, $valor) {
+    $it = Edi-Sel; if (-not $it) { return }
+    if ($it.Pista -eq 'T' -and $campo -in @('Vel', 'Vol')) { return }
+    if ($campo -in @('Escala', 'Sitio') -and $it.Pista -ne 'V2') { Edi-Msg 'El tamaño y el sitio son para lo que va ENCIMA (pista VÍDEO 2).' $true; return }
+    if ($campo -eq 'TPos' -and $it.Pista -ne 'T') { Edi-Msg 'Esto es para los textos: añade uno con + TEXTO.' $true; return }
+    Edi-Apuntar
+    if ($campo -eq 'Vel') {
+        # el cabezal sigue en el mismo momento del clip
+        $e = $script:edi
+        if ($e.T -ge $it.Pos -and $e.T -lt (Edi-Fin-De $it)) { $src = $it.Ini + ($e.T - $it.Pos) * $it.Vel; $it.Vel = [double]$valor; $e.T = $it.Pos + ($src - $it.Ini) / $it.Vel }
+        else { $it.Vel = [double]$valor }
+        if ($it.Pista -eq 'V1') { Edi-Empaquetar }
+        elseif (-not (Edi-Libre $it.Pista $it.Pos (Edi-Fin-De $it) $it.Id)) { Edi-Msg 'Ojo: ahora pisa al siguiente de su pista.' $true }
+    } else { $it[$campo] = $valor }
+    Edi-Cambio; Edi-Ir $script:edi.T $script:edi.Tocando
+}
+
+# ---------- línea de tiempo: geometría, dibujo y ratón ----------
+function Edi-X($t) { return $EdiX0 + ($t - $script:edi.Scroll) * $script:edi.Pps }
+function Edi-T-De-X($x) { return [Math]::Max(0.0, $script:edi.Scroll + ($x - $EdiX0) / $script:edi.Pps) }
+function Edi-Carril-Y($id) { $y = 18; foreach ($p in $EdiPistas) { if ($p.Id -eq $id) { return @($y, $p.Alto) }; $y += $p.Alto + 2 }; return @(0, 0) }
+function Edi-Carril-De-Y($y) { $a = 18; foreach ($p in $EdiPistas) { if ($y -ge $a - 1 -and $y -lt $a + $p.Alto + 1) { return $p.Id }; $a += $p.Alto + 2 }; return '' }
+function Edi-Ajustar { $e = $script:edi; $e.Pps = [Math]::Max(0.5, $EdiAncho / [Math]::Max(5.0, (Edi-Total) * 1.05)); $e.Scroll = 0.0; $script:ediCache = $null; Edi-Repintar-Linea }
+function Edi-Zoom($f, $tCentro = -1.0) {
+    $e = $script:edi; if ($tCentro -lt 0) { $tCentro = $e.T }
+    $xc = Edi-X $tCentro
+    $e.Pps = [Math]::Max(0.5, [Math]::Min(400.0, $e.Pps * $f))
+    $e.Scroll = [Math]::Max(0.0, $tCentro - ($xc - $EdiX0) / $e.Pps)
+    $script:ediCache = $null; Edi-Repintar-Linea
+}
+function Edi-Dibujar-Elemento($g, $it, $x0, $y, $w, $h, $fp, $sel) {
+    $c = $it.Clip
+    $fondo = New-Object System.Drawing.SolidBrush($(if ($it.Pista -eq 'T') { (TC 90) } elseif ($it.Pista -in @('A1', 'A2')) { (TC 40) } else { (TC 28) }))
+    $g.FillRectangle($fondo, [float]$x0, [float]$y, [float]$w, [float]$h); $fondo.Dispose()
+    $g.SetClip((New-Object System.Drawing.RectangleF([float]$x0, [float]$y, [float]$w, [float]$h)))
+    $blanco = [System.Drawing.Brushes]::White
+    if ($it.Pista -eq 'T') {
+        $g.DrawString('T  ' + $it.Texto, $fp, $blanco, [float]($x0 + 3), [float]($y + 5))
+    } else {
+        $altoFoto = $(if ($it.Pista -eq 'V1') { 32 } elseif ($it.Pista -eq 'V2') { 38 } else { 0 })
+        # miniaturas: la tira tiene 40 fotos (80x45) del clip entero; en cada hueco va la del momento que toca
+        if ($altoFoto -and $c.Tira) {
+            $tw = $altoFoto * 80 / 45
+            $nF = [Math]::Max(1, [int]($c.Tira.Width / 80)); $nT = [Math]::Max(1, [int][Math]::Ceiling($w / $tw))
+            for ($q = 0; $q -lt $nT; $q++) {
+                $dx = $x0 + $q * $tw; $ancho = [Math]::Min($tw, $x0 + $w - $dx)
+                $tc = $it.Ini + ($it.Fin - $it.Ini) * ($q * $tw + $ancho / 2) / $w
+                $k = [Math]::Max(0, [Math]::Min($nF - 1, [int][Math]::Floor($tc / $c.Info.Dur * $nF)))
+                $g.DrawImage($c.Tira, (New-Object System.Drawing.RectangleF([float]$dx, [float]($y + 1), [float]$ancho, [float]$altoFoto)), (New-Object System.Drawing.RectangleF([float]($k * 80), 0, [float]($ancho * 80 / $tw), 45)), [System.Drawing.GraphicsUnit]::Pixel)
+            }
+        }
+        # onda (en VÍDEO 1 debajo de las fotos; en AUDIO ocupa todo)
+        $alto = $h - $altoFoto - 2
+        if ($c.Picos -and $alto -gt 6) {
+            $pk = $c.Picos; $mid = $y + $altoFoto + 1 + $alto / 2; $amp = ($alto / 2 - 1) * [Math]::Min(1.5, $it.Vol) / 1.0
+            $pen = New-Object System.Drawing.Pen($(if ($it.Voz -ne 'normal') { (TCL 140) } else { (TCL 60) }), 1)
+            $xa = [Math]::Max(0.0, $EdiX0 - $x0); $xb = [Math]::Min($w, $EdiLinW - $x0)
+            for ($x = $xa; $x -lt $xb; $x += 2) {
+                $s0 = [int](20 * ($it.Ini + ($it.Fin - $it.Ini) * $x / $w)); $s1 = [int](20 * ($it.Ini + ($it.Fin - $it.Ini) * ($x + 2) / $w))
+                $m = 0.0; for ($q = $s0; $q -le $s1 -and $q -lt $pk.Length; $q++) { if ($pk[$q] -gt $m) { $m = $pk[$q] } }
+                $hh = [Math]::Max(0.5, [Math]::Min($alto / 2 - 1, $m * $amp)); $g.DrawLine($pen, [float]($x0 + $x), [float]($mid - $hh), [float]($x0 + $x), [float]($mid + $hh))
+            }
+            $pen.Dispose()
+        }
+        # etiquetas: nombre, velocidad, volumen, voz, tamaño
+        $tags = @()
+        if ($w -gt 70 -and ($it.Pista -in @('A1', 'A2') -or -not $c.Tira)) { $tags += $c.Nombre }
+        if ($it.Vel -ne 1) { $tags += ('{0}x' -f $it.Vel).Replace(',', '.') }
+        if ($it.Vol -eq 0) { $tags += 'MUDO' } elseif ($it.Vol -ne 1) { $tags += ('{0:0}%' -f (100 * $it.Vol)) }
+        if ($it.Voz -eq 'sinvoz') { $tags += 'SIN VOZ' } elseif ($it.Voz -eq 'solovoz') { $tags += 'SOLO VOZ' }
+        if ($it.Pista -eq 'V2' -and $it.Escala -lt 1) { $tags += ('{0:0}%' -f (100 * $it.Escala)) + ' ' + $(switch ($it.Sitio) { 'ai' { '↖' } 'ad' { '↗' } 'bi' { '↙' } 'bd' { '↘' } default { '●' } }) }
+        $tx = $x0 + 3; $negro = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(190, 0, 0, 0))
+        foreach ($tg in $tags) { $sz = $g.MeasureString($tg, $fp); $g.FillRectangle($negro, [float]$tx, [float]($y + 2), [float]($sz.Width + 2), 12); $g.DrawString($tg, $fp, $blanco, [float]($tx + 1), [float]($y + 1)); $tx += $sz.Width + 5 }
+        $negro.Dispose()
+    }
+    $g.ResetClip()
+    $pen = $(if ($sel) { New-Object System.Drawing.Pen([System.Drawing.Color]::White, 2) } else { New-Object System.Drawing.Pen((TC 150), 1) })
+    $g.DrawRectangle($pen, [float]$x0, [float]$y, [float]$w, [float]$h); $pen.Dispose()
+}
+function Edi-Dibujar-Cache {
+    $K = $script:K
+    $bmp = New-Object System.Drawing.Bitmap([int]($EdiLinW * $K), [int]($EdiLinH * $K))
+    $g = [System.Drawing.Graphics]::FromImage($bmp); $g.ScaleTransform($K, $K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $g.Clear([System.Drawing.Color]::Black)
+    $e = $script:edi
+    $fp = FntP('Consolas', 7.5); $gris = New-Object System.Drawing.SolidBrush((C 120 120 120)); $pen = New-Object System.Drawing.Pen((TC 70), 1)
+    $fondoCarril = New-Object System.Drawing.SolidBrush((C 14 14 14)); $fe = FntP('Consolas', 7.5, [System.Drawing.FontStyle]::Bold); $rojo = New-Object System.Drawing.SolidBrush((TC 220))
+    # carriles con su nombre a la izquierda
+    foreach ($p in $EdiPistas) {
+        $cy = Edi-Carril-Y $p.Id
+        $g.FillRectangle($fondoCarril, $EdiX0, $cy[0], $EdiAncho + 4, $p.Alto)
+        $g.DrawString($p.Nombre, $fe, $rojo, 2, [float]($cy[0] + $p.Alto / 2 - 6))
+    }
+    # regla
+    $vis = $EdiAncho / $e.Pps
+    $paso = 600.0; foreach ($q in @(0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600)) { if ($vis / $q -le 12) { $paso = $q; break } }
+    $s = [Math]::Floor($e.Scroll / $paso) * $paso
+    while ($s -le $e.Scroll + $vis) {
+        $x = Edi-X $s
+        if ($x -ge $EdiX0) { $g.DrawLine($pen, [float]$x, 0, [float]$x, 5); if ($x -lt $EdiLinW - 40) { $g.DrawString((Edi-Reloj $s).Replace('.0', ''), $fp, $gris, [float]($x + 2), -1) } }
+        $s += $paso
+    }
+    # elementos (solo lo que se ve)
+    $g.SetClip((New-Object System.Drawing.RectangleF($EdiX0, 0, ($EdiAncho + 4), $EdiLinH)))
+    foreach ($it in $e.Items) {
+        $x0 = Edi-X $it.Pos; $w = [Math]::Max(2.0, (Edi-Dur $it) * $e.Pps - 1)
+        if ($x0 + $w -lt $EdiX0 -or $x0 -gt $EdiLinW) { continue }
+        $cy = Edi-Carril-Y $it.Pista
+        $g.SetClip((New-Object System.Drawing.RectangleF($EdiX0, 0, ($EdiAncho + 4), $EdiLinH)))
+        Edi-Dibujar-Elemento $g $it $x0 ($cy[0] + 1) $w ($cy[1] - 2) $fp ($it.Id -eq $e.Sel)
+    }
+    $g.ResetClip()
+    if (-not $e.Items.Count) { $fa = FntP('Arial', 9); $g.DrawString('arrastra aquí vídeos o audios (a la pista que quieras) · o + AÑADIR CLIPS', $fa, $gris, 260, 96); $fa.Dispose() }
+    foreach ($o in @($fp, $gris, $pen, $fondoCarril, $fe, $rojo)) { $o.Dispose() }
+    $g.Dispose()
+    return $bmp
+}
+function Edi-Pintar-Linea($g) {
+    if (-not $script:ediCache) { $script:ediCache = Edi-Dibujar-Cache }
+    $g.DrawImageUnscaled($script:ediCache, 0, 0)
+    $g.ScaleTransform($script:K, $script:K)
+    $e = $script:edi
+    # la sombra de lo que se está arrastrando
+    $d = $script:ediDrag
+    if ($d -and $d.Modo -eq 'mover' -and $d.Movido) {
+        $cy = Edi-Carril-Y $d.Pista; $x0 = Edi-X $d.Pos; $w = [Math]::Max(2.0, (Edi-Dur $d.It) * $e.Pps)
+        $br = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(110, (TC 255).R, (TC 255).G, (TC 255).B))
+        $pen = New-Object System.Drawing.Pen($(if ($d.Vale) { [System.Drawing.Color]::White } else { (C 255 60 60) }), 2); $pen.DashStyle = 'Dash'
+        $g.FillRectangle($br, [float]$x0, [float]($cy[0] + 1), [float]$w, [float]($cy[1] - 2)); $g.DrawRectangle($pen, [float]$x0, [float]($cy[0] + 1), [float]$w, [float]($cy[1] - 2))
+        if ($d.Pista -eq 'V1' -and $d.Vale) { $xi = Edi-X $d.Pos; $g.DrawLine($pen, [float]$xi, 16, [float]$xi, $EdiLinH) }
+        $br.Dispose(); $pen.Dispose()
+    }
+    if ($d -and $d.Iman) { $pi = New-Object System.Drawing.Pen((C 255 230 0), 1); $xi = [float](Edi-X $d.Iman); $g.DrawLine($pi, $xi, 14, $xi, $EdiLinH); $pi.Dispose() }
+    # cabezal
+    $x = [float](Edi-X $e.T)
+    if ($x -ge $EdiX0 - 1 -and $x -le $EdiLinW) {
+        $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, 2); $g.DrawLine($pen, $x, 6, $x, $EdiLinH); $pen.Dispose()
+        $br = New-Object System.Drawing.SolidBrush((TC 255))
+        $g.FillPolygon($br, [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF(($x - 6), 4)), (New-Object System.Drawing.PointF(($x + 6), 4)), (New-Object System.Drawing.PointF($x, 13))))
+        $br.Dispose()
+    }
+}
+# el elemento bajo el ratón (y si es cerca de un borde: 'ini'/'fin')
+function Edi-Bajo($mx, $my) {
+    $e = $script:edi; $pista = Edi-Carril-De-Y $my
+    if (-not $pista) { return $null }
+    foreach ($it in $e.Items) {
+        if ($it.Pista -ne $pista) { continue }
+        $x0 = Edi-X $it.Pos; $x1 = Edi-X (Edi-Fin-De $it)
+        if ($mx -ge $x0 - 5 -and $mx -le $x1 + 5) {
+            $lado = $(if ([Math]::Abs($mx - $x0) -le 5 -and ($x1 - $x0) -gt 14) { 'ini' } elseif ([Math]::Abs($mx - $x1) -le 5) { 'fin' } elseif ($mx -ge $x0 -and $mx -le $x1) { '' } else { $null })
+            if ($null -ne $lado) { return @{ It = $it; Lado = $lado } }
+        }
+    }
+    return $null
+}
+# imán: pega $t a un borde de otro elemento, al cabezal o al 0 si está a menos de 8 px
+function Edi-Iman($t, $salvo) {
+    $e = $script:edi; $mejor = $null; $dist = 8.0 / $e.Pps
+    $cands = @(0.0, $e.T); foreach ($it in $e.Items) { if ($it.Id -ne $salvo) { $cands += $it.Pos; $cands += (Edi-Fin-De $it) } }
+    foreach ($c in $cands) { $dd = [Math]::Abs($c - $t); if ($dd -lt $dist) { $dist = $dd; $mejor = $c } }
+    return $mejor
+}
+function Edi-Linea-Raton($ev, $tipo) {
+    $e = $script:edi; $mx = $ev.X / $script:K; $my = $ev.Y / $script:K
+    if ($tipo -eq 'down') {
+        $script:ediLinea.Focus()
+        if ($ev.Button -ne 'Left') { return }
+        if (-not $e.Items.Count) { Edi-Elegir; return }
+        $b = $(if ($my -ge 16 -and $mx -ge $EdiX0) { Edi-Bajo $mx $my } else { $null })
+        if ($b) {
+            $it = $b.It
+            if ($e.Sel -ne $it.Id) { $e.Sel = $it.Id; Edi-Cambio }
+            if ($b.Lado) { $script:ediDrag = @{ Modo = 'borde'; Lado = $b.Lado; It = $it; X = $mx; Ini = $it.Ini; Fin = $it.Fin; Pos = $it.Pos; Dur = $it.Dur; Apuntado = $false } }
+            else { $script:ediDrag = @{ Modo = 'mover'; It = $it; X = $mx; Y = $my; Agarre = (Edi-T-De-X $mx) - $it.Pos; Pos = $it.Pos; Pista = $it.Pista; Movido = $false; Vale = $true } }
+            return
+        }
+        # en un hueco o en la regla: mueve el cabezal (y se puede arrastrar)
+        $script:ediDrag = @{ Modo = 'cabezal' }
+        Edi-Ir (Edi-T-De-X $mx) $false
+        return
+    }
+    if ($tipo -eq 'move') {
+        $d = $script:ediDrag
+        if (-not $d) {
+            $b = $(if ($my -ge 16 -and $mx -ge $EdiX0) { Edi-Bajo $mx $my } else { $null })
+            $script:ediLinea.Cursor = $(if ($b -and $b.Lado) { [System.Windows.Forms.Cursors]::SizeWE } elseif ($b) { [System.Windows.Forms.Cursors]::SizeAll } else { [System.Windows.Forms.Cursors]::Hand })
+            return
+        }
+        if ($d.Modo -eq 'cabezal') { Edi-Ir (Edi-T-De-X $mx) $false; return }
+        $it = $d.It
+        if ($d.Modo -eq 'borde') {
+            if (-not $d.Apuntado) { Edi-Apuntar; $d.Apuntado = $true }
+            $t = Edi-T-De-X $mx; $im = Edi-Iman $t $it.Id; if ($null -ne $im) { $t = $im }; $d.Iman = $im
+            if ($it.Pista -eq 'T') {
+                if ($d.Lado -eq 'ini') { $fin = $d.Pos + $d.Dur; $t = [Math]::Min($fin - 0.2, $t); $it.Pos = $t; $it.Dur = $fin - $t }
+                else { $it.Dur = [Math]::Max(0.2, $t - $it.Pos) }
+            } elseif ($d.Lado -eq 'ini') {
+                # el principio: el clip empieza más tarde (o más pronto, si hay material) y en las pistas libres se queda en su sitio
+                $ds = ($t - $d.Pos) * $it.Vel
+                $it.Ini = [Math]::Max(0.0, [Math]::Min($d.Fin - 0.1, $d.Ini + $ds))
+                if ($it.Pista -ne 'V1') { $it.Pos = $d.Pos + ($it.Ini - $d.Ini) / $it.Vel }
+            } else {
+                $it.Fin = [Math]::Min([double]$it.Clip.Info.Dur, [Math]::Max($it.Ini + 0.1, $it.Ini + ($t - $it.Pos) * $it.Vel))
+            }
+            if ($it.Pista -eq 'V1') { Edi-Empaquetar }
+            $script:ediCache = $null; Edi-Repintar-Linea
+            Edi-Msg ("{0} → {1}  ({2})" -f (Edi-Reloj $it.Pos), (Edi-Reloj (Edi-Fin-De $it)), (Edi-Reloj (Edi-Dur $it)))
+            return
+        }
+        # mover: a partir de 4 px; se pega a bordes y al cabezal; cambia de pista si la de debajo lo acepta
+        if (-not $d.Movido -and [Math]::Abs($mx - $d.X) + [Math]::Abs($my - $d.Y) -lt 4) { return }
+        $d.Movido = $true
+        $pos = [Math]::Max(0.0, (Edi-T-De-X $mx) - $d.Agarre); $dur = Edi-Dur $it
+        $im = Edi-Iman $pos $it.Id; $d.Iman = $null
+        if ($null -ne $im) { $pos = $im; $d.Iman = $im } else { $im = Edi-Iman ($pos + $dur) $it.Id; if ($null -ne $im) { $pos = [Math]::Max(0.0, $im - $dur); $d.Iman = $im } }
+        $p = Edi-Carril-De-Y $my; if (-not $p -or -not (Edi-Acepta $p $it)) { $p = $d.Pista }
+        $d.Pista = $p; $d.Pos = $pos
+        $d.Vale = ($p -eq 'V1') -or (Edi-Libre $p $pos ($pos + $dur) $it.Id)
+        Edi-Repintar-Linea
+        Edi-Msg $(if ($d.Vale) { "→ $(($EdiPistas | Where-Object { $_.Id -eq $p }).Nombre) en $(Edi-Reloj $pos)" } else { 'ahí no cabe: pisaría a otro clip de esa pista' }) (-not $d.Vale)
+        return
+    }
+    if ($tipo -eq 'up') {
+        $d = $script:ediDrag; $script:ediDrag = $null
+        if (-not $d) { return }
+        if ($d.Modo -eq 'borde') { Edi-Cambio; Edi-Ir $e.T $false; return }
+        if ($d.Modo -eq 'mover' -and $d.Movido) {
+            if (-not $d.Vale) { Edi-Msg 'No se ha movido: ahí pisaba a otro clip.' $true; Edi-Repintar-Linea; return }
+            Edi-Apuntar
+            $it = $d.It; $antes = $it.Pista
+            $it.Pista = $d.Pista
+            # en VÍDEO 1 se inserta: va delante del clip cuyo centro quede a la derecha de donde se suelta
+            if ($d.Pista -eq 'V1') { $it.Pos = $d.Pos - 0.0005; foreach ($x in (Edi-De 'V1')) { if ($x.Id -ne $it.Id -and $x.Pos -lt $d.Pos -and $x.Pos + (Edi-Dur $x) / 2 -gt $d.Pos) { $it.Pos = $x.Pos - 0.0005 } } }
+            else { $it.Pos = $d.Pos }
+            if ($antes -eq 'V1' -or $d.Pista -eq 'V1') { Edi-Empaquetar }
+            Edi-Cambio; Edi-Ir $e.T $false
+            Edi-Msg "movido a $(($EdiPistas | Where-Object { $_.Id -eq $it.Pista }).Nombre) ($(Edi-Reloj $it.Pos))."
+            return
+        }
+        Edi-Repintar-Linea
+    }
+}
+function Edi-Rueda($ev) {
+    $e = $script:edi
+    if ([System.Windows.Forms.Control]::ModifierKeys -band [System.Windows.Forms.Keys]::Control) {
+        Edi-Zoom $(if ($ev.Delta -gt 0) { 1.25 } else { 0.8 }) (Edi-T-De-X ($ev.X / $script:K))
+    } else {
+        $e.Scroll = [Math]::Max(0.0, $e.Scroll - [Math]::Sign($ev.Delta) * 80 / $e.Pps); $script:ediCache = $null; Edi-Repintar-Linea
+    }
+}
+
+# ---------- exportar ----------
+function Edi-Exportar {
+    $e = $script:edi
+    if ($e.Trabajo) { Edi-Cancelar; return }
+    $clips = @($e.Items | Where-Object { $_.Pista -ne 'T' })
+    if (-not $clips.Count) { Edi-Msg 'Añade primero algún clip (AÑADIR CLIPS o arrastrándolo a la línea).' $true; return }
+    foreach ($it in $clips) { if ($it.Voz -ne 'normal' -and -not ($it.Clip.Voz -and (Test-Path -LiteralPath $it.Clip.Voz))) { Edi-Msg "Falta separar la voz de «$($it.Clip.Nombre)»: elige otra vez SIN VOZ / SOLO VOZ y espera." $true; return } }
+    if ($e.Tocando) { Edi-Play }
+    [void](New-Item -ItemType Directory -Force $EdiTmp)
+    $tot = Edi-Total; $T = Tal-Par $tot
+    # tamaño: el del primer vídeo de VÍDEO 1 (o de VÍDEO 2), sin pasar de 1920x1080 y en pares
+    $vids = @(Edi-De 'V1') + @(Edi-De 'V2')   # OJO: con @() delante; una lista de un elemento llega suelta y dos tablas no se pueden sumar
+    $hayVideo = [bool]$vids.Count
+    if ($hayVideo) {
+        $v0 = $vids[0].Clip.Info
+        $W = [double]$v0.W; $H = [double]$v0.H; $f = [Math]::Min(1.0, [Math]::Min(1920.0 / [Math]::Max($W, $H), 1080.0 / [Math]::Min($W, $H)))
+        $W = [int]([Math]::Round($W * $f / 2) * 2); $H = [int]([Math]::Round($H * $f / 2) * 2)
+        $fps = $(if ($v0.Fps -gt 40) { 60 } else { 30 })
+    }
+    $ent = New-Object System.Collections.ArrayList; $idx = @{}
+    $fc = New-Object System.Collections.ArrayList
+    $entrada = { param($r) if (-not $idx.ContainsKey($r)) { $idx[$r] = $ent.Count; [void]$ent.Add($r) }; $idx[$r] }
+    if ($hayVideo) {
+        [void]$fc.Add("color=c=black:s=${W}x${H}:r=${fps}:d=$T,format=yuv420p,setsar=1[c0]"); $ult = 'c0'; $n = 0
+        foreach ($it in $vids) {
+            $k = & $entrada $it.Clip.Ruta; $n++
+            $ini = Tal-Par $it.Ini; $fin = Tal-Par $it.Fin; $vel = Tal-Par $it.Vel; $pos = Tal-Par $it.Pos
+            if ($it.Pista -eq 'V1' -or $it.Escala -ge 1) {
+                $esc = "scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2"; $xy = '0:0'
+            } else {
+                $ew = [int]($W * $it.Escala / 2) * 2; $eh = [int]($H * $it.Escala / 2) * 2; $m = [int]($H / 30)
+                $esc = "scale=${ew}:${eh}:force_original_aspect_ratio=decrease"
+                $xy = switch ($it.Sitio) { 'ai' { "${m}:${m}" } 'ad' { "W-w-${m}:${m}" } 'bi' { "${m}:H-h-${m}" } 'bd' { "W-w-${m}:H-h-${m}" } default { '(W-w)/2:(H-h)/2' } }
+            }
+            [void]$fc.Add("[${k}:v:0]trim=start=${ini}:end=${fin},setpts=PTS-STARTPTS,setpts=PTS/$vel,$esc,setsar=1,fps=$fps,format=yuva420p,setpts=PTS+$pos/TB[x$n]")
+            [void]$fc.Add("[$ult][x$n]overlay=${xy}:eof_action=pass[c$n]"); $ult = "c$n"
+        }
+        # textos
+        $fuente = Edi-Ruta-Filtro (Join-Path $env:SystemRoot 'Fonts\arialbd.ttf'); $q = 0; $cad = ''
+        foreach ($it in (Edi-De 'T')) {
+            if (-not $it.Texto.Trim()) { continue }
+            $tf = Join-Path $EdiTmp "texto$q.txt"; [IO.File]::WriteAllText($tf, $it.Texto.Trim(), (New-Object System.Text.UTF8Encoding($false))); $q++
+            $fs = [int]($H / 12); $mg = [int]($H / 14)
+            $y = switch ($it.TPos) { 'arriba' { "$mg" } 'centro' { '(h-th)/2' } default { "h-th-$mg" } }
+            $cad += ",drawtext=fontfile=${fuente}:textfile=$(Edi-Ruta-Filtro $tf):expansion=none:fontcolor=white:fontsize=${fs}:borderw=$([Math]::Max(2, [int]($H / 180))):bordercolor=black:x=(w-tw)/2:y=${y}:enable='between(t,$(Tal-Par $it.Pos),$(Tal-Par (Edi-Fin-De $it)))'"
+        }
+        [void]$fc.Add("[$ult]format=yuv420p$cad[v]")
+    }
+    # sonido: cada clip (su audio, o su voz/música separadas) en su momento, todo mezclado
+    $as = ''; $na = 0
+    foreach ($it in $clips) {
+        $c = $it.Clip
+        $src = $(if ($it.Voz -eq 'sinvoz') { $c.Mus } elseif ($it.Voz -eq 'solovoz') { $c.Voz } elseif ($c.Info.ACod) { $c.Ruta } else { '' })
+        if (-not $src -or $it.Vol -le 0) { continue }
+        $k = & $entrada $src; $ms = [int]([Math]::Round($it.Pos * 1000))
+        $a = "[${k}:a:0]atrim=start=$(Tal-Par $it.Ini):end=$(Tal-Par $it.Fin),asetpts=PTS-STARTPTS"
+        if ($it.Vel -ne 1) { $a += ",atempo=$(Tal-Par $it.Vel)" }
+        if ($it.Vol -ne 1) { $a += ",volume=$(Tal-Par $it.Vol)" }
+        $a += ",aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}:all=1[s$na]"
+        [void]$fc.Add($a); $as += "[s$na]"; $na++
+    }
+    if ($na) { [void]$fc.Add("${as}amix=inputs=${na}:duration=longest:normalize=0,apad,atrim=end=$T[a]") }
+    else { [void]$fc.Add("anullsrc=r=48000:cl=stereo,atrim=end=$T[a]") }
+    $fcRuta = Join-Path $EdiTmp 'filtro.txt'
+    [IO.File]::WriteAllText($fcRuta, ($fc -join ";`n"), (New-Object System.Text.UTF8Encoding($false)))
+    $c0 = $(if ($hayVideo) { $vids[0].Clip.Ruta } else { $clips[0].Clip.Ruta })
+    $base = [IO.Path]::GetFileNameWithoutExtension($c0) -replace ' \(c00l( edit)?( \d+)?\)$', ''
+    $ext = $(if ($hayVideo) { 'mp4' } else { 'mp3' })
+    $k = 1; do { $sal = Join-Path (Split-Path $c0) ($base + $(if ($k -eq 1) { ' (c00l edit)' } else { " (c00l edit $k)" }) + ".$ext"); $k++ } while (Test-Path -LiteralPath $sal)
+    $e.Salida = $sal
+    $arg = @('-y', '-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1')
+    foreach ($r in $ent) { $arg += @('-i', $r) }
+    $arg += @('-/filter_complex', $fcRuta)
+    if ($hayVideo) { $arg += @('-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', $sal) }
+    else { $arg += @('-map', '[a]', '-c:a', 'libmp3lame', '-q:a', '2', $sal) }
+    Edi-Msg "exportando $(Edi-Reloj $tot)$(if ($hayVideo) { ", ${W}x${H} a $fps fps" })..."
+    Edi-Lanzar (Dsc-Motor).ff $arg "EXPORTANDO → $([IO.Path]::GetFileName($sal))" $tot {
+        $e = $script:edi
+        if (Test-Path -LiteralPath $e.Salida) {
+            $e.Ultimo = $e.Salida
+            Edi-Msg ("hecho en {0:0.0} s: {1}  ({2})" -f (([Environment]::TickCount - $e.Inicio) / 1000.0), [IO.Path]::GetFileName($e.Salida), (Dsc-Tam (Get-Item -LiteralPath $e.Salida).Length))
+            $e.GlitchHasta = [Environment]::TickCount + 700; $ediTimer.Start()
+            Gratis-Avisar "Vídeo exportado: $([IO.Path]::GetFileName($e.Salida))"
+        } else { Edi-Msg 'ffmpeg ha terminado pero no ha dejado el archivo.' $true }
+    }
+}
+function Edi-Abrir-Carpeta {
+    $u = $script:edi.Ultimo; if (-not $u -and $script:edi.Clips.Count) { $u = $script:edi.Clips[0].Ruta }
+    if ($u -and (Test-Path -LiteralPath $u)) { Start-Process explorer.exe -ArgumentList "/select,`"$u`"" } else { Start-Process explorer.exe -ArgumentList "`"$(Dsc-Carpeta)`"" }
+}
+
+# ---------- ventana ----------
+function Edi-Estado-Panel {
+    if (-not $script:vEdi -or $script:vEdi.IsDisposed) { return }
+    $it = Edi-Sel
+    $clip = $it -and $it.Pista -ne 'T'; $txt = $it -and $it.Pista -eq 'T'; $enc = $it -and $it.Pista -eq 'V2'
+    foreach ($b in $script:ediBtnVel) { Dsc-Marcar $b ($clip -and [Math]::Abs($it.Vel - [double]$b.Name) -lt 0.01) (-not $clip) }
+    foreach ($b in $script:ediBtnVol) { Dsc-Marcar $b ($clip -and [Math]::Abs($it.Vol - [double]$b.Name) -lt 0.01) (-not $clip) }
+    foreach ($b in $script:ediBtnVoz) { Dsc-Marcar $b ($clip -and $it.Voz -eq $b.Name) (-not $clip -or -not $it.Clip.Info.ACod) }
+    foreach ($b in $script:ediBtnEsc) { Dsc-Marcar $b ($enc -and [Math]::Abs($it.Escala - [double]$b.Name) -lt 0.01) (-not $enc) }
+    foreach ($b in $script:ediBtnSit) { Dsc-Marcar $b ($enc -and $it.Sitio -eq $b.Name) (-not $enc -or $it.Escala -ge 1) }
+    foreach ($b in $script:ediBtnPos) { Dsc-Marcar $b ($txt -and $it.TPos -eq $b.Name) (-not $txt) }
+    $script:ediCargando = $true
+    $script:ediTxt.Text = $(if ($txt) { [string]$it.Texto } else { '' }); $script:ediTxt.Enabled = [bool]$txt
+    $script:ediCargando = $false
+    $script:vEdi.Invalidate((New-Object System.Drawing.Rectangle([int](604 * $script:K), [int](86 * $script:K), [int](390 * $script:K), [int](40 * $script:K))))
+}
+function Edi-Pintar-Estado($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $e = $script:edi; if (-not $e) { return }
+    $w = $EdiLinW
+    $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold); $fp = FntP('Consolas', 8.5)
+    $rojo = New-Object System.Drawing.SolidBrush((TC 255)); $gris = New-Object System.Drawing.SolidBrush((C 200 200 200)); $err = New-Object System.Drawing.SolidBrush((C 255 70 70))
+    if ($e.Trabajo) {
+        $g.DrawString([string]$e.Trabajo, $fe, $rojo, 0, 0)
+        $der = $(if ($e.Detalle) { [string]$e.Detalle } elseif ($e.Pct -gt 0.03) { $p = ([Environment]::TickCount - $e.Inicio) / 1000.0; 'faltan ' + (Dsc-Reloj ([Math]::Max(0, $p / $e.Pct - $p))) } else { '' })
+        if ($der) { $wd = $g.MeasureString($der, $fp).Width; $g.DrawString($der, $fp, $gris, $w - $wd, 1) }
+        $g.FillRectangle([System.Drawing.Brushes]::Black, 0, 16, $w, 13)
+        $pct = [Math]::Max(0.0, [Math]::Min(1.0, [double]$e.Pct))
+        if ($pct -gt 0) { $deg = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.RectangleF(0, 16, [Math]::Max(1.0, $w * $pct), 13)), (TC 110), (TCL 20), [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal); $g.FillRectangle($deg, 0, 16, [float]($w * $pct), 13); $deg.Dispose() }
+        $pen = New-Object System.Drawing.Pen((TC 255), 1); $g.DrawRectangle($pen, 0, 16, $w - 1, 13); $pen.Dispose()
+        $tp = '{0:0}%' -f ($pct * 100); $fb = FntP('Arial Black', 8); $sz = $g.MeasureString($tp, $fb); $g.DrawString($tp, $fb, [System.Drawing.Brushes]::White, ($w - $sz.Width) / 2, 15); $fb.Dispose()
+    } else {
+        $g.DrawString([string]$e.Msg, $fp, $(if ($e.MsgRojo) { $err } else { $gris }), 0, 2)
+        $atajos = 'arrastra los clips para moverlos (también a otra pista) y sus bordes para recortar · rueda: desplazar · Ctrl+rueda: zoom · espacio ▶ · S cortar · Supr borrar · Ctrl+Z deshacer'
+        $fq = FntP('Arial', 7); $bq = New-Object System.Drawing.SolidBrush((C 90 90 90)); $g.DrawString($atajos, $fq, $bq, 0, 17); $fq.Dispose(); $bq.Dispose()
+    }
+    foreach ($o in @($fe, $fp, $rojo, $gris, $err)) { $o.Dispose() }
+}
+function Edi-Pintar-Ventana($g) {
+    $g.ScaleTransform($script:K, $script:K)
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
+    $rojo = (TC 255)
+    $pen = New-Object System.Drawing.Pen($rojo, 2); $g.DrawRectangle($pen, 1, 1, $EdiW - 2, $EdiH - 2); $pen.Dispose()
+    $pen = New-Object System.Drawing.Pen((TC 90), 1); $g.DrawLine($pen, 12, 46, $EdiW - 12, 46); $g.DrawLine($pen, 12, 682, $EdiW - 12, 682); $pen.Dispose()
+    $e = $script:edi
+    $nombre = Tema-Nombre; $txt = $nombre; $dx = 0
+    if ($e -and [Environment]::TickCount -lt $e.GlitchHasta) {
+        $ch = $txt.ToCharArray(); $raras = '#@$%01!?/\'
+        for ($n = 0; $n -lt $ch.Length; $n++) { if ($Rnd.Next(4) -eq 0) { $ch[$n] = $raras[$Rnd.Next($raras.Length)] } }
+        $txt = -join $ch; $dx = $Rnd.Next(-3, 4)
+    }
+    $tn = Tema-Fuente-Nombre $g $nombre ($EdiW - 620); $ft = $tn[0]; $ty = $tn[1]
+    $sombra = New-Object System.Drawing.SolidBrush((TC 90)); $br = New-Object System.Drawing.SolidBrush($rojo)
+    $g.DrawString($txt, $ft, $sombra, 14 + 2 + $dx, $ty + 2); $g.DrawString($txt, $ft, $br, 14 + $dx, $ty)
+    $wt = $g.MeasureString($nombre, $ft).Width
+    $fs = FntP('Arial', 8, [System.Drawing.FontStyle]::Bold); $os = New-Object System.Drawing.SolidBrush((TC 140))
+    $g.DrawString('vide0 edit0r', $fs, $os, 14 + $wt, 23)
+    $fe = FntP('Consolas', 9, [System.Drawing.FontStyle]::Bold); $fp = FntP('Consolas', 8.5); $claro = New-Object System.Drawing.SolidBrush((C 200 200 200))
+    foreach ($l in @(@('VELOCIDAD', 128), @('VOLUMEN', 178), @('VOZ / MÚSICA (IA)', 228), @('ENCIMA (VÍDEO 2): TAMAÑO Y SITIO', 278), @('TEXTO', 328))) { $g.DrawString($l[0], $fe, $br, 608, $l[1]) }
+    if ($e) {
+        $it = Edi-Sel
+        if ($it) {
+            $pn = ($EdiPistas | Where-Object { $_.Id -eq $it.Pista }).Nombre
+            $g.DrawString("$pn  ·  en $(Edi-Reloj $it.Pos)  ·  dura $(Edi-Reloj (Edi-Dur $it))", $fe, $br, 608, 90)
+            $fmt = New-Object System.Drawing.StringFormat; $fmt.Trimming = 'EllipsisCharacter'; $fmt.FormatFlags = 'NoWrap'
+            $d2 = $(if ($it.Pista -eq 'T') { 'texto: escríbelo abajo' } else { "{0}  ·  {1} → {2} del archivo" -f $it.Clip.Nombre, (Edi-Reloj $it.Ini), (Edi-Reloj $it.Fin) })
+            $g.DrawString($d2, $fp, $claro, (New-Object System.Drawing.RectangleF(608, 106, 376, 16)), $fmt)
+            $fmt.Dispose()
+        } else { $g.DrawString('elige un clip en la línea de tiempo', $fp, $claro, 608, 98) }
+        $ftt = FntP('Consolas', 10.5, [System.Drawing.FontStyle]::Bold)
+        $g.DrawString("$(Edi-Reloj $e.T) / $(Edi-Reloj (Edi-Total))", $ftt, [System.Drawing.Brushes]::White, 162, 431); $ftt.Dispose()
+    }
+    foreach ($o in @($fs, $fe, $fp, $sombra, $br, $os, $claro)) { $o.Dispose() }
+}
+function Mostrar-Editor($ruta) {
+    if (-not $script:edi) {
+        $script:edi = @{ Clips = (New-Object System.Collections.ArrayList); Items = (New-Object System.Collections.ArrayList); Deshacer = (New-Object System.Collections.ArrayList)
+            Cola = (New-Object System.Collections.ArrayList); ColaProc = $null; Sel = 0; NextId = 0; T = 0.0; T0 = 0.0; Tocando = $false; Trabajo = $null; Pct = 0.0
+            Pps = 20.0; Scroll = 0.0
+            Msg = 'Arrastra vídeos o audios a la línea de tiempo (a la pista que quieras) o pulsa + AÑADIR CLIPS.'; MsgRojo = $false; GlitchHasta = 0; GlitchAntes = $false; Ultimo = '' }
+    }
+    if ($script:vEdi -and -not $script:vEdi.IsDisposed) {
+        $script:vEdi.Show(); $script:vEdi.Activate()
+        if ($ruta) { Edi-Anadir @($ruta) }
+        $script:edi.GlitchHasta = [Environment]::TickCount + 400; $ediTimer.Start(); return
+    }
+    Edi-Asegurar-Tipos
+    $script:ediReloj = New-Object System.Diagnostics.Stopwatch
+    $f = New-Object System.Windows.Forms.Form
+    $f.Text = 'c00lgui vide0 edit0r'; $f.FormBorderStyle = 'None'; $f.ShowInTaskbar = $false; $f.StartPosition = 'Manual'
+    $f.BackColor = [System.Drawing.Color]::Black; $f.ForeColor = [System.Drawing.Color]::White; $f.Font = Fnt('Arial', 9)
+    $f.Owner = $form; $f.TopMost = $script:aj.Encima; $f.KeyPreview = $true; $f.AllowDrop = $true
+    $f.ClientSize = New-Object System.Drawing.Size($EdiW, $EdiH)
+    $f.GetType().GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'Instance,NonPublic').SetValue($f, $true, $null)
+    $cerrar = Dsc-Boton 'X' ($EdiW - 40) 10 28 28 { Edi-Esconder } 10; $cerrar.ForeColor = (TC 255)
+    # barra de arriba
+    $bAdd = Dsc-Boton '+ AÑADIR CLIPS' 16 54 150 30 { Edi-Elegir }
+    $bUndo = Dsc-Boton 'DESHACER' 172 54 100 30 { Edi-Deshacer }
+    $bCar = Dsc-Boton 'ABRIR CARPETA' 658 54 150 30 { Edi-Abrir-Carpeta } 8.5
+    $script:ediBtnExp = Dsc-Boton 'EXPORTAR' 814 54 170 30 { Edi-Exportar } 11
+    $script:ediBtnExp.Font = Fnt('Arial Black', 11)
+    # vista previa (WPF): VÍDEO 1 a pantalla completa, VÍDEO 2 encima, textos arriba/centro/abajo
+    $marco = New-Object System.Windows.Forms.Panel; $marco.BackColor = (TC 120)
+    $marco.Location = New-Object System.Drawing.Point(16, 92); $marco.Size = New-Object System.Drawing.Size(578, 326)
+    $eh = New-Object System.Windows.Forms.Integration.ElementHost; $eh.Location = New-Object System.Drawing.Point(1, 1); $eh.Size = New-Object System.Drawing.Size(576, 324)
+    $eh.BackColor = [System.Drawing.Color]::Black
+    $vb = New-Object System.Windows.Controls.Viewbox; $vb.Stretch = 'Uniform'
+    $gr = New-Object System.Windows.Controls.Grid; $gr.Width = 640; $gr.Height = 360; $gr.Background = [System.Windows.Media.Brushes]::Black; $gr.ClipToBounds = $true
+    $mes = @()
+    foreach ($n in 1..2) {
+        $me = New-Object System.Windows.Controls.MediaElement; $me.LoadedBehavior = 'Manual'; $me.UnloadedBehavior = 'Manual'; $me.ScrubbingEnabled = $true; $me.Stretch = 'Uniform'
+        $me.Add_MediaOpened({ Edi-Jug-Abierto $this }); $me.Add_MediaFailed({ Edi-Jug-Fallo $this })
+        if ($n -eq 2) { $me.Margin = New-Object System.Windows.Thickness(12) }
+        [void]$gr.Children.Add($me); $mes += $me
+    }
+    $sa = New-Object System.Windows.Controls.TextBlock; $sa.Foreground = [System.Windows.Media.Brushes]::Gray; $sa.FontSize = 40; $sa.HorizontalAlignment = 'Center'; $sa.VerticalAlignment = 'Center'
+    [void]$gr.Children.Add($sa); $script:ediSoloAudio = $sa
+    $script:ediTextos = @{}
+    foreach ($sitio in @('arriba', 'centro', 'abajo')) {
+        $tb = New-Object System.Windows.Controls.TextBlock; $tb.Foreground = [System.Windows.Media.Brushes]::White; $tb.FontSize = 30; $tb.FontWeight = 'Bold'; $tb.FontFamily = 'Arial'
+        $tb.HorizontalAlignment = 'Center'; $tb.VerticalAlignment = $(switch ($sitio) { 'arriba' { 'Top' } 'centro' { 'Center' } default { 'Bottom' } })
+        $tb.Margin = New-Object System.Windows.Thickness(10, 26, 10, 26); $tb.TextAlignment = 'Center'; $tb.TextWrapping = 'Wrap'
+        $sombra = New-Object System.Windows.Media.Effects.DropShadowEffect; $sombra.Color = [System.Windows.Media.Colors]::Black; $sombra.ShadowDepth = 0; $sombra.BlurRadius = 7; $sombra.Opacity = 1; $tb.Effect = $sombra
+        [void]$gr.Children.Add($tb); $script:ediTextos[$sitio] = $tb
+    }
+    $vb.Child = $gr; $eh.Child = $vb; $marco.Controls.Add($eh); $script:ediGrid = $gr
+    $script:ediJug = @(
+        @{ Pista = 'V1'; Video = $true; Obj = $mes[0] }
+        @{ Pista = 'V2'; Video = $true; Obj = $mes[1] }
+    )
+    foreach ($p in @('V1', 'V2', 'A1', 'A2')) {
+        $mp = New-Object System.Windows.Media.MediaPlayer; $mp.Add_MediaOpened({ Edi-Jug-Abierto $this }); $mp.Add_MediaFailed({ Edi-Jug-Fallo $this })
+        $script:ediJug += @{ Pista = $p; Video = $false; Obj = $mp }
+    }
+    foreach ($j in $script:ediJug) { $j.Fuente = ''; $j.Abierto = $false; $j.Item = 0 }
+    # reproducción y corte
+    $bIni = Dsc-Boton '⏮' 16 424 42 30 { Edi-Ir 0.0 $script:edi.Tocando } 11
+    $script:ediBtnPlay = Dsc-Boton '▶' 62 424 50 30 { Edi-Play } 12
+    $bFin = Dsc-Boton '⏭' 116 424 42 30 { Edi-Ir ([Math]::Max(0.0, (Edi-Total) - 0.05)) $false } 11
+    $bCor = Dsc-Boton 'CORTAR AQUÍ' 316 424 84 30 { Edi-Cortar } 8
+    $bAnt = Dsc-Boton 'BORRAR ANTES' 404 424 84 30 { Edi-Recortar 'antes' } 7.5
+    $bDes = Dsc-Boton 'BORRAR DESPUÉS' 492 424 84 30 { Edi-Recortar 'despues' } 7
+    $bBor = Dsc-Boton 'BORRAR CLIP' 580 424 84 30 { Edi-Borrar } 7.5
+    $bTxt = Dsc-Boton '+ TEXTO' 672 424 84 30 { Edi-Texto-Nuevo } 8.5
+    $bZm = Dsc-Boton '−' 780 424 34 30 { Edi-Zoom 0.67 } 12
+    $bZp = Dsc-Boton '+' 818 424 34 30 { Edi-Zoom 1.5 } 12
+    $bZa = Dsc-Boton 'VER TODO' 856 424 128 30 { Edi-Ajustar } 8.5
+    # panel del clip elegido (derecha)
+    $script:ediBtnVel = @(); $xs = 608
+    foreach ($v in @('0.5', '1', '1.5', '2')) { $b = Dsc-Boton "${v}x" $xs 144 91 28 ([scriptblock]::Create("Edi-Poner 'Vel' $v")); $b.Name = $v; $script:ediBtnVel += $b; $xs += 95 }
+    $script:ediBtnVol = @(); $xs = 608
+    foreach ($v in @(@('0', 'MUDO'), @('0.5', '50%'), @('1', '100%'), @('1.5', '150%'))) { $b = Dsc-Boton $v[1] $xs 194 91 28 ([scriptblock]::Create("Edi-Poner 'Vol' $($v[0])")); $b.Name = $v[0]; $script:ediBtnVol += $b; $xs += 95 }
+    $script:ediBtnVoz = @(); $xs = 608
+    foreach ($v in @(@('normal', 'NORMAL'), @('sinvoz', 'SIN VOZ'), @('solovoz', 'SOLO VOZ'))) { $b = Dsc-Boton $v[1] $xs 244 122 28 ([scriptblock]::Create("Edi-Voz '$($v[0])'")) 8.5; $b.Name = $v[0]; $script:ediBtnVoz += $b; $xs += 127 }
+    $script:ediBtnEsc = @(); $xs = 608
+    foreach ($v in @(@('1', '100%'), @('0.5', '50%'), @('0.33', '33%'))) { $b = Dsc-Boton $v[1] $xs 294 56 28 ([scriptblock]::Create("Edi-Poner 'Escala' $($v[0])")) 8.5; $b.Name = $v[0]; $script:ediBtnEsc += $b; $xs += 60 }
+    $script:ediBtnSit = @(); $xs = 794
+    foreach ($v in @(@('ai', '↖'), @('ad', '↗'), @('centro', '●'), @('bi', '↙'), @('bd', '↘'))) { $b = Dsc-Boton $v[1] $xs 294 34 28 ([scriptblock]::Create("Edi-Poner 'Sitio' '$($v[0])'")) 10; $b.Name = $v[0]; $script:ediBtnSit += $b; $xs += 38 }
+    $mt = New-Object System.Windows.Forms.Panel; $mt.BackColor = (TC 255); $mt.Location = New-Object System.Drawing.Point(608, 344); $mt.Size = New-Object System.Drawing.Size(376, 28)
+    $dt = New-Object System.Windows.Forms.Panel; $dt.BackColor = [System.Drawing.Color]::Black; $dt.Location = New-Object System.Drawing.Point(1, 1); $dt.Size = New-Object System.Drawing.Size(374, 26)
+    $txt = New-Object System.Windows.Forms.TextBox; $txt.BorderStyle = 'None'; $txt.BackColor = [System.Drawing.Color]::Black; $txt.ForeColor = [System.Drawing.Color]::White
+    $txt.Font = Fnt('Arial', 10); $txt.Location = New-Object System.Drawing.Point(7, 5); $txt.Size = New-Object System.Drawing.Size(360, 18)
+    $txt.Add_TextChanged({ if ($script:ediCargando) { return }; $it = Edi-Sel; if ($it -and $it.Pista -eq 'T') { if (-not $script:ediTxtApuntado) { Edi-Apuntar; $script:ediTxtApuntado = $true }; $it.Texto = $script:ediTxt.Text; $script:ediCache = $null; Edi-Sincronizar $false; Edi-Repintar-Linea } })
+    $txt.Add_Enter({ $script:ediTxtApuntado = $false })
+    $txt.Add_KeyDown({ if ($_.KeyCode -eq 'Enter') { $_.SuppressKeyPress = $true; $script:ediLinea.Focus() } })
+    $dt.Controls.Add($txt); $mt.Controls.Add($dt); $script:ediTxt = $txt
+    $script:ediBtnPos = @(); $xs = 608
+    foreach ($v in @(@('arriba', 'ARRIBA'), @('centro', 'CENTRO'), @('abajo', 'ABAJO'))) { $b = Dsc-Boton $v[1] $xs 378 122 26 ([scriptblock]::Create("Edi-Poner 'TPos' '$($v[0])'")) 8; $b.Name = $v[0]; $script:ediBtnPos += $b; $xs += 127 }
+    # línea de tiempo (lienzo propio) y estado
+    $lin = New-Object EdiLienzo; $lin.BackColor = [System.Drawing.Color]::Black
+    $lin.Location = New-Object System.Drawing.Point(16, 464); $lin.Size = New-Object System.Drawing.Size($EdiLinW, $EdiLinH)
+    $lin.Add_Paint({ Edi-Pintar-Linea $_.Graphics })
+    $lin.Add_MouseDown({ Edi-Linea-Raton $_ 'down' }); $lin.Add_MouseMove({ Edi-Linea-Raton $_ 'move' }); $lin.Add_MouseUp({ Edi-Linea-Raton $_ 'up' })
+    $lin.Add_MouseWheel({ Edi-Rueda $_ }); $lin.Add_MouseEnter({ if (-not ($script:vEdi.ActiveControl -is [System.Windows.Forms.TextBox])) { $script:ediLinea.Focus() } })
+    $script:ediLinea = $lin
+    $est = New-Object System.Windows.Forms.PictureBox; $est.BackColor = [System.Drawing.Color]::Black
+    $est.Location = New-Object System.Drawing.Point(16, 688); $est.Size = New-Object System.Drawing.Size($EdiLinW, 30)
+    $est.Add_Paint({ Edi-Pintar-Estado $_.Graphics }); $script:ediEstado = $est
+
+    $f.Controls.AddRange(@($cerrar, $bAdd, $bUndo, $bCar, $script:ediBtnExp, $marco, $bIni, $script:ediBtnPlay, $bFin, $bCor, $bAnt, $bDes, $bBor, $bTxt, $bZm, $bZp, $bZa) + $script:ediBtnVel + $script:ediBtnVol + $script:ediBtnVoz + $script:ediBtnEsc + $script:ediBtnSit + @($mt) + $script:ediBtnPos + @($lin, $est))
+    # soltar archivos: en la línea de tiempo van a la pista y al momento donde se suelten; en el resto, como AÑADIR
+    $entra = { if ($_.Data.GetDataPresent([System.Windows.Forms.DataFormats]::FileDrop)) { $_.Effect = 'Copy' } }
+    $suelta = { $l = @($_.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop)); if ($l.Count) { $script:vEdi.Activate(); Edi-Anadir ($l | Sort-Object) } }
+    foreach ($c in @($f) + @($f.Controls)) { if ($c -ne $lin) { $c.AllowDrop = $true; $c.Add_DragEnter($entra); $c.Add_DragDrop($suelta) } }
+    $lin.AllowDrop = $true; $lin.Add_DragEnter($entra)
+    $lin.Add_DragDrop({
+        $l = @($_.Data.GetData([System.Windows.Forms.DataFormats]::FileDrop)); if (-not $l.Count) { return }
+        $pt = $script:ediLinea.PointToClient((New-Object System.Drawing.Point($_.X, $_.Y))); $mx = $pt.X / $script:K; $my = $pt.Y / $script:K
+        $script:vEdi.Activate()
+        Edi-Anadir ($l | Sort-Object) (Edi-Carril-De-Y $my) $(if ($mx -ge $EdiX0) { Edi-T-De-X $mx } else { -1.0 })
+    })
+    $f.Add_Paint({ Edi-Pintar-Ventana $_.Graphics })
+    $f.Add_MouseDown({ if ($_.Button -eq 'Left') { $script:ediArrastre = @($_.X, $_.Y) } })
+    $f.Add_MouseMove({ if ($script:ediArrastre -and $_.Button -eq 'Left') { $script:vEdi.Left += $_.X - $script:ediArrastre[0]; $script:vEdi.Top += $_.Y - $script:ediArrastre[1] } })
+    $f.Add_MouseUp({ $script:ediArrastre = $null })
+    $f.Add_KeyDown({
+        $k = $_.KeyCode
+        if ($k -eq 'Escape') { Edi-Esconder; return }
+        if ($script:vEdi.ActiveControl -is [System.Windows.Forms.TextBox]) { return }
+        $hecho = $true
+        if ($k -eq 'Space') { Edi-Play }
+        elseif ($k -eq 'S') { Edi-Cortar }
+        elseif ($k -eq 'Delete') { Edi-Borrar }
+        elseif ($k -eq 'Z' -and $_.Control) { Edi-Deshacer }
+        elseif ($k -eq 'Left') { Edi-Ir ($script:edi.T - 1) $script:edi.Tocando }
+        elseif ($k -eq 'Right') { Edi-Ir ($script:edi.T + 1) $script:edi.Tocando }
+        else { $hecho = $false }
+        if ($hecho) { $_.Handled = $true; $_.SuppressKeyPress = $true }
+    })
+    $f.Add_FormClosing({ if ($_.CloseReason -eq 'UserClosing' -and -not $script:ediSaliendo) { $_.Cancel = $true; Edi-Esconder } })
+    Escalar $f
+    $wa = [System.Windows.Forms.Screen]::FromControl($form).WorkingArea
+    $x = if ($form.Right + $f.Width + 8 -le $wa.Right) { $form.Right + 8 } elseif ($form.Left - $f.Width - 8 -ge $wa.Left) { $form.Left - $f.Width - 8 } else { [Math]::Max($wa.Left, $wa.Right - $f.Width) }
+    $f.Location = New-Object System.Drawing.Point($x, [Math]::Max($wa.Top, [Math]::Min($form.Top, $wa.Bottom - $f.Height)))
+    $script:vEdi = $f
+    $f.Show()
+    Edi-Estado-Panel
+    if ($ruta) { Edi-Anadir @($ruta) }
+    $script:edi.GlitchHasta = [Environment]::TickCount + 600; $ediTimer.Start()
+}
+function Edi-Esconder {
+    $e = $script:edi
+    if ($e -and $e.Tocando) { Edi-Play }
+    if ($script:vEdi) { $script:vEdi.Hide() }
+}
+function Edi-Cerrar-Todo {
+    $e = $script:edi
+    if ($e) {
+        try { Edi-Cancelar } catch {}
+        try { if ($e.ColaProc -and -not $e.ColaProc.HasExited) { $e.ColaProc.Kill() } } catch {}
+    }
+    $ediTimer.Stop()
+    foreach ($j in @($script:ediJug)) { try { $j.Obj.Stop(); $j.Obj.Close() } catch {} }
+    if ($script:vEdi -and -not $script:vEdi.IsDisposed) { $script:ediSaliendo = $true; try { $script:vEdi.Close(); $script:vEdi.Dispose() } catch {} }
 }
 
 # ================= GUÍA DEL PANDA =================
@@ -16299,6 +19596,12 @@ function Mostrar-Ajustes {
     # el descargador de vídeos (también tiene su botón en el panel)
     $bDs = Ventana-Boton 'Descargador de vídeos' 16 ($script:ajY + 2) 298 { $script:vAj.Close(); Mostrar-Descargador } (C 150 0 0)
     $bDs.ForeColor = [System.Drawing.Color]::White; $bDs.FlatAppearance.BorderColor = (C 255 0 0); $f.Controls.Add($bDs); $script:ajY += 38
+    $bMu = Ventana-Boton 'Música' 16 ($script:ajY + 2) 96 { $script:vAj.Close(); Mostrar-Reproductor } (C 150 0 0)
+    $bMu.ForeColor = [System.Drawing.Color]::White; $bMu.FlatAppearance.BorderColor = (C 255 0 0); $f.Controls.Add($bMu)
+    $bTa = Ventana-Boton 'Taller' 117 ($script:ajY + 2) 96 { $script:vAj.Close(); Mostrar-Taller } (C 150 0 0)
+    $bTa.ForeColor = [System.Drawing.Color]::White; $bTa.FlatAppearance.BorderColor = (C 255 0 0); $f.Controls.Add($bTa)
+    $bEdi = Ventana-Boton 'Editor' 218 ($script:ajY + 2) 96 { $script:vAj.Close(); Mostrar-Editor } (C 150 0 0)
+    $bEdi.ForeColor = [System.Drawing.Color]::White; $bEdi.FlatAppearance.BorderColor = (C 255 0 0); $f.Controls.Add($bEdi); $script:ajY += 38
     # skins archivadas: no salen en el menú Skins; solo se ponen desde aquí
     $bAr = Ventana-Boton "Skins archivadas ($(@($script:archivadas).Count))..." 16 ($script:ajY + 2) 298 { Mostrar-Archivadas } (C 70 70 90)
     $f.Controls.Add($bAr); $script:ajY += 38
@@ -17852,6 +21155,7 @@ function Construir-UI {
     Mostrar-Pagina
     $script:twTexto = ''; $script:twPos = 0; $status.Text = ''; $script:twBloqueo = 0
     $form.Invalidate()
+    Tema-Recolorear
 }
 
 Construir-UI
@@ -17860,9 +21164,24 @@ if ($script:aj.Posicion -and $script:aj.X -ne '' -and $script:aj.Y -ne '') {
     $pt = New-Object System.Drawing.Point([int]$script:aj.X, [int]$script:aj.Y)
     if ([System.Windows.Forms.Screen]::AllScreens | Where-Object { $_.WorkingArea.Contains($pt) }) { $form.StartPosition = 'Manual'; $form.Location = $pt }
 }
-$form.Add_FormClosing({ if ($form.WindowState -eq 'Normal') { $script:aj.X = $form.Left; $script:aj.Y = $form.Top }; Guardar-Ajustes })
-# si se cierra el panel con una descarga a medias, se corta (si no, yt-dlp seguiría solo y sin ventana)
-$form.Add_FormClosing({ try { Dsc-Parar } catch {} })
+# solo se guarda una posición que esté dentro de una pantalla (minimizada, Windows la pone en -32000)
+$form.Add_FormClosing({
+    $pt = $form.Location
+    if ($form.WindowState -eq 'Normal' -and ([System.Windows.Forms.Screen]::AllScreens | Where-Object { $_.WorkingArea.Contains($pt) })) { $script:aj.X = $form.Left; $script:aj.Y = $form.Top }
+    Guardar-Ajustes
+})
+# al cerrar el panel: se corta la descarga (si no, yt-dlp seguiría solo y sin ventana) y se cierra el descargador.
+# OJO: el panel se abre con ShowDialog y Windows NO cierra sus ventanas hijas al cerrarlo: el descargador se quedaba
+# en pantalla, colgado, mientras el programa terminaba.
+function Dsc-Cerrar-Todo {
+    try { Dsc-Parar } catch {}
+    $dscTimer.Stop()
+    if ($script:vDsc -and -not $script:vDsc.IsDisposed) {
+        $script:dscSaliendo = $true
+        try { $script:vDsc.Close(); $script:vDsc.Dispose() } catch {}
+    }
+}
+$form.Add_FormClosing({ Dsc-Cerrar-Todo; try { Mus-Cerrar-Todo } catch {}; try { Tal-Cerrar-Todo } catch {}; try { Edi-Cerrar-Todo } catch {} })
 # ================= AVISO DE EPILEPSIA (sale cada vez que se abre el panel) =================
 # Fondo negro con la imagen skins\logo\aviso.jpg muy oscurecida, el aviso en letras grandes y dos botones.
 # Mientras está, el panel cuenta como "ocupado" (no habla ni cambia de skin). Al cerrarlo sigue el arranque normal.

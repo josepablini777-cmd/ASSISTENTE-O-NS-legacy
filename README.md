@@ -1,4 +1,4 @@
-<h1 align="center">c00lgui v7.5</h1>
+<h1 align="center">c00lgui v7.6</h1>
 <p align="center"><b>panel lanzador con skins de asistentes</b></p>
 
 <p align="center">
@@ -8,6 +8,13 @@
 <p align="center">
 Panel para Windows que abre YouTube, las apps de Office y otros programas con un clic.<br>
 Cada skin es un personaje con su escena, su música, su intro y sus manías.
+</p>
+
+<h3 align="center">✦ lo nuevo de la v7.6 ✦</h3>
+
+<p align="center">
+  <img src="imagenes/editor.png" width="660" alt="editor de vídeo de c00lgui"><br>
+  <b>c00lgui vide0 edit0r</b> · editor con pistas como CapCut · y además el <b>taller de archivos</b>, el <b>reproductor de música</b> y la <b>IA</b> que quita fondos y separa voces
 </p>
 
 <h3 align="center">✦ lo nuevo de la v7.5 ✦</h3>
@@ -48,6 +55,36 @@ Cada skin es un personaje con su escena, su música, su intro y sus manías.
     <td align="center" colspan="2"><b>TETRA</b> · en llamada contigo en Pandacord (YonKaGor)</td>
   </tr>
 </table>
+
+---
+
+## Notas del parche – v7.6
+
+**Novedad: editor de vídeo** (botón **Editor**, en **Ajustes** o desde el taller con **EDITOR ▶**)
+- **Línea de tiempo con pistas, como CapCut:** TEXTO, VÍDEO 2 (va **encima** del vídeo principal), VÍDEO 1, AUDIO 1 y AUDIO 2.
+- **Todo se arrastra:** mueve los clips a otro momento o a otra pista (se pegan solos a los bordes de los demás; si no caben, la sombra se pone roja) y estira sus bordes para recortarlos. Suelta archivos directamente en la pista y el momento que quieras.
+- **Cortar** en el cabezal, **borrar antes / después**, **deshacer**, zoom con **Ctrl + rueda**.
+- Por clip: **velocidad** (0,5x a 2x), **volumen** (mudo a 150 %) y, en VÍDEO 2, **tamaño y esquina** (para poner una cámara o un meme pequeño encima).
+- **Textos** arriba, en el centro o abajo, que duran lo que tú quieras.
+- **SIN VOZ / SOLO VOZ:** una IA separa la voz de la música de cualquier clip (la primera vez se instala sola).
+- **EXPORTAR** a MP4 (o MP3 si solo hay audio), sin marca de agua. Vista previa en directo con todas las pistas a la vez.
+
+**Novedad: taller de archivos** (botón **Taller**)
+- **COMPRIMIR** para Discord (10, 25, 50 o 100 MB), **CONVERTIR** vídeo, audio e imágenes a otros formatos y hacer **GIF**.
+- **SIN FONDO:** una IA quita el fondo de las imágenes (funciona con la gráfica, en segundos).
+- Todo lo que las webs cobran, gratis. Tu asistente lo celebra (c00lgui: *"NOOOOOO LA EMPRESA MULTIMILLONARIA WAAAAAA"*).
+
+**Novedad: reproductor de música** (botón **Música**)
+- Tu música por carpetas, con buscador, portadas, aleatorio y repetir. La música de las skins se calla mientras suena la tuya.
+- **FUNDIDO** entre canciones (como Spotify), **VOL. IGUAL** (todas al mismo volumen) y **AUTOMIX**: junta las canciones al ritmo, como un DJ, y con aleatorio elige las que mejor encajan.
+
+**Descargador**
+- Baja **playlists de YouTube** enteras y **listas de Spotify** (busca cada canción y la guarda en MP3 con su portada, artista y álbum).
+- Ya no se queda colgado en pantalla al cerrar el panel.
+
+**Además**
+- Las ventanas de las herramientas toman **el color y el nombre de tu personaje**.
+- `pruebas\diagnostico.ps1` revisa el código y prueba todas las skins de una vez.
 
 ---
 

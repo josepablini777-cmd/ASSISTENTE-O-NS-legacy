@@ -9,3 +9,4 @@ botones.txt
 
 # motor del descargador de vídeos (yt-dlp, ffmpeg, deno): se descarga solo desde el panel
 herramientas/
+musica.cache
